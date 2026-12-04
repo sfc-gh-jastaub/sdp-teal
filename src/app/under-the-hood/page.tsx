@@ -25,12 +25,13 @@ const LANE = {
 type LaneKey = keyof typeof LANE;
 
 export default function UnderTheHoodPage() {
-  const { biz, bizId, connected, role } = useTeal();
+  const { biz, bizId, connected, hosted, role } = useTeal();
   const d = live();
   const c = d?.counts ?? {};
   const n = (k: string) => (c[k] != null ? fmtInt(c[k]) : "–");
   const BIZ = bizId.toUpperCase();
-  const emailTo = Object.values(d?.emails ?? {})[0]?.to ?? "jackson.staub@snowflake.com";
+  // The hosted demo is public: name the role, not the presenter's address.
+  const emailTo = (!hosted && Object.values(d?.emails ?? {})[0]?.to) || "the presenter";
   const agentAt = agentTimes(biz.flood)[0]?.slice(0, 5) || "05:42";
   const records = ["INS_CUSTOMER", "AUT_OWNER", "AUT_VEHICLE", "ENE_STATION"].reduce((s, k) => s + (c[k] ?? 0), 0);
   const mine = (name: string) => name.includes(BIZ);
@@ -47,7 +48,7 @@ export default function UnderTheHoodPage() {
         </KpiRow>
 
         <Section title="Architecture" subtitle="Structured data + external weather data → into Snowflake → processed → ML model, semantic views, Cortex Agents → React front end + email"
-          right={<Pill label={connected ? "Live counts from SDP_TEAL.DATA" : "Snowflake not connected"} tone={connected ? "good" : "warn"} />}>
+          right={<Pill label={connected ? "Live counts from SDP_TEAL.DATA" : hosted ? "Counts captured from SDP_TEAL.DATA" : "Snowflake not connected"} tone={connected || hosted ? "good" : "warn"} />}>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 26px minmax(0, 1fr) 26px minmax(0, 1.15fr) 26px minmax(0, 1fr)", alignItems: "stretch" }}>
             <Lane k="source">
               <Node k="source" icon={<Database size={15} />} title="Structured business data"
@@ -122,7 +123,7 @@ export default function UnderTheHoodPage() {
           </div>
         </Section>
 
-        <Section title="Watch the data flow" subtitle={`${biz.name} · pick a path and press play, or step through it · every number is live from SDP_TEAL.DATA`}
+        <Section title="Watch the data flow" subtitle={`${biz.name} · pick a path and press play, or step through it · every number is ${hosted ? "captured" : "live"} from SDP_TEAL.DATA`}
           right={<Pill label="Interactive" tone="ai" />}>
           <FlowDiagram biz={biz} />
         </Section>

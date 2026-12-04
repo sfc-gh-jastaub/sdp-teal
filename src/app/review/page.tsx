@@ -26,7 +26,7 @@ const TOOL_LABEL: Record<string, string> = {
 
 export default function AgentReviewPage() {
   const router = useRouter();
-  const { biz, campaign, approveFlood, ready, connected, rerunAgent } = useTeal();
+  const { biz, campaign, approveFlood, ready, connected, hosted, rerunAgent } = useTeal();
   const s = biz.flood;
   const p = agentPlan(s);
   const central = plan(s, s.defaultSetting);
@@ -102,7 +102,7 @@ export default function AgentReviewPage() {
           </Grid>
 
           {run?.text && (
-            <Section title="In the agent's own words" subtitle={`Cortex Agent ${agentName} · ran in ${run.secs ?? "–"} s · tools it called`}
+            <Section title="In the agent's own words" subtitle={`Cortex Agent ${agentName} · ran in ${run.secs ?? "–"} s · tools it called${hosted ? " · captured from a live run" : ""}`}
               right={connected ? (
                 <button className="btn-ghost" onClick={rerun} disabled={rerunning} style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: rerunning ? "progress" : "pointer" }}>
                   <RefreshCw size={12} className={rerunning ? "animate-spin" : undefined} /> {rerunning ? "Agent running… about 30 s" : "Re-run the agent now"}

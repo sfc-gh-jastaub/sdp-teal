@@ -13,6 +13,7 @@ import {
 import { SegmentedToggle } from "@/components/segmented-toggle";
 import { fmtInt, fmtSgd } from "@/lib/insureme/client";
 import { live } from "@/lib/teal/live";
+import { IS_PAGES } from "@/lib/api-fetch";
 import { agentPlan, agentRun, agentTimes, plan, ruleLine } from "@/lib/teal/model";
 import type { Business } from "@/lib/teal/types";
 
@@ -102,7 +103,7 @@ function model(biz: Business) {
   const run = agentRun(biz.flood);
   const t = agentTimes(biz.flood);
   const psi = d?.psiActual?.length ? d.psiActual[d.psiActual.length - 1].psi : 188;
-  const emailTo = Object.values(d?.emails ?? {})[0]?.to ?? "jackson.staub@snowflake.com";
+  const emailTo = (!IS_PAGES && Object.values(d?.emails ?? {})[0]?.to) || "the presenter";
   const brief = d?.briefs[biz.id]?.summary ?? `Good morning, ${biz.persona.name.split(" ")[0]}. ${biz.briefSummary}`;
   const briefLine = brief.length > 190 ? `${brief.slice(0, 187).replace(/\s+\S*$/, "")}…` : brief;
   const entities = biz.id === "insurance" ? ["INS_CUSTOMER"] : biz.id === "automotive" ? ["AUT_DEALERSHIP", "AUT_VEHICLE", "AUT_OWNER"] : ["ENE_STATION"];

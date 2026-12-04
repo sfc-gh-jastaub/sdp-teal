@@ -13,6 +13,7 @@ import { AGENT_COLOR, Grid, KpiRow, Pill, PoweredBy, Section, Stack, StepDots, t
 import { Figure } from "@/components/teal/kit";
 import { fmtInt, fmtSgd } from "@/lib/insureme/client";
 import { live } from "@/lib/teal/live";
+import { IS_PAGES } from "@/lib/api-fetch";
 import { agentPlan, agentTimes, plan, ruleLine, unitLabel, type Plan } from "@/lib/teal/model";
 import { useTeal } from "@/lib/teal/state";
 import type { Scenario } from "@/lib/teal/types";
@@ -160,7 +161,7 @@ function ActiveCard({ c, highlight }: { c: CampaignItem; highlight: boolean }) {
           ? email.status === "SENT"
             ? <span>Next best action emailed to <b style={{ color: "var(--text-primary)" }}>{email.to}</b>: {email.level} · {email.action}</span>
             : <span style={{ color: "var(--error)" }}>Email not sent: {email.error}</span>
-          : <span>Sending the next best action email from Snowflake…</span>}
+          : <span>{IS_PAGES ? "In the live app, Snowflake emails the presenter the next best action here (SEND_NBA_EMAIL)." : "Sending the next best action email from Snowflake…"}</span>}
       </div>
       <div style={{ marginTop: "var(--space-3)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <StepDots steps={STAGES.map((label, i) => ({ label, by: agent && i < 4 ? "Agent" : "You", done: true }))} />

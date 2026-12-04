@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="snowflake-source" content="cortex-agent-authored" />
+  <meta name="description" content="Teal Enterprises on Snowflake: real NEA haze readings, a Snowflake ML forecast, semantic views and Cortex Agents turn one Singapore morning into two campaigns for an insurer, a car dealer group and a petrol station chain." />
+  <title>Teal Enterprises · Agentic campaigns on Snowflake</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%230E4D64'/%3E%3Cstop offset='1' stop-color='%2329B5E8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M7 13c3-3 6 3 9 0s6 3 9 0M7 19c3-3 6 3 9 0s6 3 9 0' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <script type="application/json" id="snowflake-report-metadata">
+  {
+    "generated": "2026-12-04",
+    "intent": "GitHub Pages landing page for the Teal Enterprises demo (SDP_TEAL): a short intro that links to the hosted try-the-demo build in docs/try/",
+    "dataSources": [
+      { "type": "file", "path": "docs/images/*.jpg", "notes": "Screenshots of the hosted demo, captured by scripts/capture-try-screens.mjs" },
+      { "type": "file", "path": "docs/try/static-api/teal_state.json", "notes": "Snapshot of /api/teal/state from the live app, captured by scripts/build-try.sh. Figures quoted on this page come from it." }
+    ],
+    "sections": [
+      { "id": "problem", "title": "The problem",
+        "producerNotes": "S$932k = insurance HAZE 7-day atRisk; 35 s = insurance agent run secs; PSI 188 = psiActual for 16 Oct. All from teal_state.json." },
+      { "id": "walkthrough", "title": "Walkthrough",
+        "dataSources": [{ "type": "query", "sql": "SELECT * FROM SDP_TEAL.DATA.EMAIL_LOG ORDER BY 1 DESC LIMIT 3" }],
+        "producerNotes": "The email card in stop 4 uses the subject and action of the flood email in EMAIL_LOG. Re-run scripts/build-try.sh and scripts/capture-try-screens.mjs after UI changes." },
+      { "id": "capabilities", "title": "Snowflake capabilities" },
+      { "id": "start", "title": "Get started", "producerNotes": "Setup order follows the headers of db/teal/*.sql." }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: light-dark(#F4F7F8, #06141B);
+      --paper-2: light-dark(#E9F0F2, #0B1D26);
+      --card: light-dark(#FFFFFF, #0F2531);
+      --ink: light-dark(#0B2230, #E6F1F4);
+      --ink-2: light-dark(#3F5866, #A6BEC8);
+      --ink-3: light-dark(#6E8592, #6F8A97);
+      --rule: light-dark(#D6E1E5, #1B3644);
+      --teal: light-dark(#137A8C, #4CC9D9);
+      --sky: #29B5E8;
+      --amber: light-dark(#A35F00, #FFC45C);
+      --violet: light-dark(#5440C9, #A99BFF);
+      --coral: light-dark(#C2412F, #FF8A7D);
+      --night: #071B25;
+      --grad: linear-gradient(110deg, #0E4D64 0%, #137A8C 45%, #29B5E8 100%);
+      --grad-text: linear-gradient(110deg, #0E6A7E 0%, #137A8C 40%, #1E9FD0 100%);
+      --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif;
+      --sans: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --grad-text: linear-gradient(110deg, #4CC9D9 0%, #7FD8F5 100%); }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    [id] { scroll-margin-top: 72px; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+    img, svg { max-width: 100%; height: auto; }
+    a { color: var(--teal); text-underline-offset: 3px; }
+    code, .mono { font-family: var(--mono); font-size: 0.86em; }
+    .wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 40px); }
+    .eyebrow { font: 700 12px/1 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--teal); }
+
+    /* top bar */
+    .top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--rule); }
+    .top .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--ink); text-decoration: none; }
+    .brand i { width: 30px; height: 30px; border-radius: 8px; background: var(--grad); display: inline-flex; align-items: center; justify-content: center; }
+    .brand small { font-weight: 500; color: var(--ink-3); }
+    .top nav { margin-left: auto; display: flex; gap: 18px; align-items: center; font-size: 14px; }
+    .top nav a { color: var(--ink-2); text-decoration: none; }
+    .top nav a:hover { color: var(--ink); }
+    @media (max-width: 720px) { .top nav .opt { display: none; } .brand small { display: none; } }
+
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; font-weight: 700; font-size: 15px; text-decoration: none; border: 1.5px solid var(--ink); color: var(--ink); background: transparent; transition: transform .15s ease, box-shadow .15s ease; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-go { background: var(--grad); color: #FFFFFF; border-color: transparent; box-shadow: 0 10px 24px -12px rgba(19,122,140,.9); }
+    .top nav .btn { padding: 8px 14px; font-size: 13px; color: #FFFFFF; }
+
+    /* hero */
+    .hero { padding: clamp(40px, 7vw, 88px) 0 32px; position: relative; overflow: hidden; }
+    .hero::after { content: ""; position: absolute; right: -10%; top: -20%; width: 60vw; height: 60vw; max-width: 760px; max-height: 760px; border-radius: 50%; background: radial-gradient(closest-side, rgba(41,181,232,.18), transparent); pointer-events: none; }
+    .hero-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(28px, 5vw, 60px); align-items: center; position: relative; z-index: 1; }
+    @media (max-width: 960px) { .hero-grid { grid-template-columns: 1fr; } }
+    h1 { font: 600 clamp(38px, 6vw, 66px)/1.03 var(--serif); letter-spacing: -0.02em; margin: 14px 0 18px; }
+    h1 em, .big { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    h1 em { font-style: italic; }
+    .lede { font-size: clamp(17px, 2vw, 19px); color: var(--ink-2); max-width: 36em; margin: 0; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 22px; }
+    .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+    .facts div { padding: 14px 14px 14px 0; }
+    .facts div + div { padding-left: 14px; border-left: 1px solid var(--rule); }
+    .facts b { display: block; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+    .facts span { font-size: 14px; }
+    @media (max-width: 560px) { .facts { grid-template-columns: 1fr; } .facts div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); } }
+    .shot { margin: 0; border-radius: 16px; overflow: hidden; background: var(--night); box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 30px 60px -30px rgba(7,27,37,.6); border: 1px solid var(--rule); }
+    .shot .bar { display: flex; gap: 6px; padding: 9px 12px; background: #0C2633; }
+    .shot .bar span { width: 10px; height: 10px; border-radius: 50%; background: #24495A; }
+    .shot img { display: block; width: 100%; }
+    .tilt { transform: perspective(1400px) rotateY(-6deg) rotateX(2deg); transition: transform .4s ease; }
+    .tilt:hover { transform: none; }
+    @media (max-width: 960px) { .tilt { transform: none; } }
+
+    .notice { margin: 28px 0 0; padding: 14px 18px; border-radius: 12px; border: 1px dashed var(--amber); color: var(--ink-2); font-size: 14px; background: color-mix(in srgb, var(--amber) 7%, transparent); }
+    .notice strong { color: var(--amber); }
+
+    section { padding: clamp(48px, 7vw, 96px) 0; }
+    h2 { font: 600 clamp(30px, 4vw, 46px)/1.08 var(--serif); letter-spacing: -0.015em; margin: 10px 0 16px; }
+    h3 { font: 700 21px/1.25 var(--sans); margin: 8px 0 8px; letter-spacing: -0.01em; }
+    .muted { color: var(--ink-2); }
+    .narrow { max-width: 46em; }
+
+    /* problem */
+    .problem { background: var(--paper-2); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+    .cols3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 22px; margin-top: 28px; }
+    .persona { background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 22px; }
+    .persona .q { font: italic 19px/1.4 var(--serif); margin: 10px 0 0; }
+    .persona .who { font-size: 14px; color: var(--ink-2); margin: 12px 0 0; }
+    .big { font: 600 clamp(40px, 5.2vw, 62px)/1.05 var(--serif); }
+    .stat p { margin: 6px 0 0; color: var(--ink-2); }
+
+    /* walkthrough road */
+    .paths { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .path { font: 700 13px/1 var(--sans); padding: 8px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); }
+    .path.haze { color: var(--amber); }
+    .path.flood { color: var(--violet); }
+    .road { position: relative; margin-top: 40px; }
+    .road::before { content: ""; position: absolute; left: 27px; top: 10px; bottom: 10px; width: 6px; border-radius: 6px; background: repeating-linear-gradient(180deg, var(--sky) 0 26px, transparent 26px 46px), var(--night); }
+    .stop { position: relative; display: grid; grid-template-columns: 60px 1fr; gap: 22px; margin-bottom: clamp(36px, 6vw, 64px); }
+    .pin { width: 60px; height: 60px; border-radius: 50%; background: var(--night); color: var(--sky); display: flex; align-items: center; justify-content: center; font: 700 22px/1 var(--serif); border: 4px solid var(--paper); box-shadow: 0 0 0 2px var(--sky); position: relative; z-index: 1; }
+    .stop-body { display: grid; grid-template-columns: 0.85fr 1.4fr; gap: 28px; align-items: start; }
+    .stop-body p { margin: 0 0 12px; }
+    @media (max-width: 960px) { .stop-body { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) { .road::before { left: 19px; } .stop { grid-template-columns: 44px 1fr; gap: 14px; } .pin { width: 44px; height: 44px; font-size: 18px; } }
+    .tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font: 700 12px/1.3 var(--sans); color: var(--teal); background: color-mix(in srgb, var(--teal) 10%, transparent); border: 1px solid color-mix(in srgb, var(--teal) 30%, transparent); margin: 4px 6px 0 0; }
+    .tag.haze { color: var(--amber); background: color-mix(in srgb, var(--amber) 10%, transparent); border-color: color-mix(in srgb, var(--amber) 30%, transparent); }
+    .tag.flood { color: var(--violet); background: color-mix(in srgb, var(--violet) 10%, transparent); border-color: color-mix(in srgb, var(--violet) 30%, transparent); }
+    figure { margin: 0; }
+    figure figcaption { font-size: 14px; color: var(--ink-2); padding: 12px 2px 0; }
+    figure figcaption b { color: var(--ink); }
+    .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px; margin-top: 30px; }
+
+    /* email card (stop 4) */
+    .mail { margin-top: 16px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); overflow: hidden; font-size: 14px; }
+    .mail-head { padding: 12px 14px; border-bottom: 1px solid var(--rule); display: grid; gap: 2px; }
+    .mail-head span { color: var(--ink-3); }
+    .mail-head b { color: var(--ink); font-weight: 700; }
+    .mail-body { padding: 12px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .lvl { font: 700 11px/1 var(--sans); padding: 5px 8px; border-radius: 6px; color: #FFFFFF; background: var(--coral); }
+    .mail-foot { padding: 8px 14px; font-size: 12px; color: var(--ink-3); background: var(--paper-2); }
+
+    /* capabilities */
+    .table-wrap { overflow-x: auto; margin-top: 26px; border: 1px solid var(--rule); border-radius: 16px; background: var(--card); }
+    table { border-collapse: collapse; width: 100%; min-width: 680px; font-size: 15px; }
+    th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+    th { font: 700 12px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); background: var(--paper-2); }
+    td:first-child { font-weight: 700; white-space: nowrap; }
+    td code { color: var(--teal); }
+    tr:last-child td { border-bottom: 0; }
+
+    /* start */
+    .start-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; margin-top: 26px; }
+    .panel { background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 24px; }
+    .panel h3 { margin-top: 0; }
+    ol, ul { padding-left: 20px; } li { margin: 6px 0; }
+
+    footer { border-top: 1px solid var(--rule); padding: 36px 0 60px; font-size: 14px; color: var(--ink-2); }
+    footer .wrap { display: grid; gap: 10px; }
+    footer p { margin: 0; }
+  </style>
+</head>
+<body>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./">
+        <i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"><path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/></svg></i>
+        Teal Enterprises <small>· a Snowflake demo</small>
+      </a>
+      <nav aria-label="Page">
+        <a class="opt" href="#walkthrough">Walkthrough</a>
+        <a class="opt" href="#capabilities">Under the hood</a>
+        <a class="opt" href="#start">Get started</a>
+        <a class="opt" href="https://github.com/sfc-gh-jastaub/sdp-teal">GitHub</a>
+        <a class="btn btn-go" href="try/">Try it</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero" id="intro">
+      <div class="wrap">
+        <div class="hero-grid">
+          <div>
+            <div class="eyebrow">Insurance · Automotive · Energy · Singapore</div>
+            <h1>Two risks before 8 am. <em>Act on both.</em></h1>
+            <p class="lede">
+              Teal Enterprises runs an insurer, a car dealer group and a petrol station chain in
+              Singapore. On 16 October the haze is set to stay unhealthy and a heavy rain warning lands
+              for the afternoon. This demo shows Snowflake turning real NEA readings and the company's
+              own data into two campaigns: one a manager investigates herself, and one a Cortex Agent
+              has already prepared that only needs a yes.
+            </p>
+            <div class="cta">
+              <a class="btn btn-go" href="try/">Try the demo in your browser →</a>
+              <a class="btn" href="https://github.com/sfc-gh-jastaub/sdp-teal">View the repository</a>
+            </div>
+            <div class="facts">
+              <div><b>Prerequisites</b><span>None for the browser demo. Live: a Snowflake account with Cortex AI</span></div>
+              <div><b>Time</b><span>About 2 minutes per path</span></div>
+              <div><b>What's real</b><span>NEA PSI, the ML forecast, agent runs and AI drafts</span></div>
+            </div>
+          </div>
+          <figure class="shot tilt">
+            <div class="bar" aria-hidden="true"><span></span><span></span><span></span></div>
+            <img src="images/01-dashboard.jpg" width="1800" height="1125"
+                 alt="Operations Dashboard for Rachel Tan at Teal Insurance: a Morning AI Brief written by AI_COMPLETE, an Investigate card for the haze (S$477k to S$1.35m cost of doing nothing) and an Approve card for the flood campaign the agent prepared for 9,200 motor customers" />
+          </figure>
+        </div>
+        <p class="notice"><strong>Real weather, synthetic business.</strong> The PSI readings are public NEA
+          data. Every policyholder, dealership, station and dollar figure is generated for this demo. Not an
+          official Snowflake product.</p>
+      </div>
+    </div>
+
+    <section class="problem" id="problem" aria-labelledby="problem-title">
+      <div class="wrap">
+        <div class="eyebrow">The problem</div>
+        <h2 id="problem-title">Same morning, three businesses, no time to wait.</h2>
+        <p class="muted narrow">
+          Haze and flash floods hit all three Teal businesses at once, in different ways: hospital visits and
+          motor claims for the insurer, flooded cars on the dealership lots, empty shelves and tanks at the
+          stations. Today each manager reads the news, builds a list in a spreadsheet and sends it to
+          marketing. By the time the messages go out, the rain has come and gone.
+        </p>
+        <div class="cols3" id="personas">
+          <div class="persona"><div class="eyebrow">Insurance</div><p class="q">“Who should we call before the haze sends them to hospital?”</p><p class="who">Rachel Tan · 120,400 policyholders</p></div>
+          <div class="persona"><div class="eyebrow">Automotive</div><p class="q">“Which cars do we move before the rain floods the lot?”</p><p class="who">Marcus Lim · 1,450 vehicles in stock</p></div>
+          <div class="persona"><div class="eyebrow">Energy</div><p class="q">“Which stations run out of masks and water if the haze lasts a week?”</p><p class="who">Siti Rahman · 38 petrol stations</p></div>
+        </div>
+        <div class="cols3" id="key-numbers">
+          <div class="stat"><div class="big">PSI 188</div><p>The real NEA 24-hour reading on 16 October, the day of the story. The forecast keeps it above 150 from 17 October.</p></div>
+          <div class="stat"><div class="big">S$932k</div><p>Teal Insurance's cost of doing nothing if the haze lasts a week, from the Snowflake ML forecast of extra hospital visits.</p></div>
+          <div class="stat"><div class="big">35 s</div><p>For the Cortex Agent to plan the flood campaign for 9,200 motor customers inside the playbook. It stops before send.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="walkthrough" aria-labelledby="walkthrough-title">
+      <div class="wrap">
+        <div class="eyebrow">Walkthrough</div>
+        <h2 id="walkthrough-title">Four stops from a forecast to an inbox</h2>
+        <p class="muted narrow">Pick a business, then take both paths. The brief decides which one each risk gets: no playbook means a person investigates, a signed-off playbook means the agent prepares it.</p>
+        <div class="paths"><span class="path haze">Investigate · the haze</span><span class="path flood">Approve · the flash flood</span></div>
+
+        <div class="road">
+          <div class="stop" id="stop-brief">
+            <div class="pin">1</div>
+            <div class="stop-body">
+              <div>
+                <h3>The morning brief sorts the two risks</h3>
+                <p>The flood warning matches Flood Playbook v2 and costs under its limit, so it goes to Approve.
+                  The haze has no playbook, so it goes to Investigate. Rules decide; AI_COMPLETE writes the brief
+                  from the same figures, for whichever business you open.</p>
+                <span class="tag">AI_COMPLETE</span><span class="tag">Rules on governed data</span>
+              </div>
+              <figure>
+                <div class="shot"><img src="images/08-energy-dark.jpg" width="1800" height="1125" loading="lazy"
+                  alt="Siti Rahman's dashboard for Teal Energy in dark mode: a Morning AI Brief, a haze stock-up card at S$115k to S$291k and a Station Flood campaign ready for 9 stations" /></div>
+                <figcaption><b>Same morning, another business.</b> Siti's brief for 38 petrol stations, in dark mode.</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="stop" id="stop-investigate">
+            <div class="pin">2</div>
+            <div class="stop-body">
+              <div>
+                <h3>Investigate the haze yourself</h3>
+                <p>Rachel picks how long the haze lasts: 3, 7 or 14 days. A Snowflake ML forecast, trained on real
+                  PSI, turns each choice into extra hospital visits and a cost of doing nothing. SQL then picks the
+                  cohort and applies the next best action rules, highest risk first.</p>
+                <span class="tag haze">NEA PSI (real)</span><span class="tag haze">Snowflake ML Forecast</span><span class="tag">Next best action rules</span>
+              </div>
+              <figure>
+                <div class="shot"><img src="images/02-haze-plan.jpg" width="1800" height="1125" loading="lazy"
+                  alt="Haze Outreach scenario and plan: three choices for how long the haze lasts, with costs of doing nothing of S$565k, S$932k and S$1.26m, and the PSI and ML forecast charts below" /></div>
+                <figcaption><b>Scenario and plan.</b> One input, how long the haze lasts, drives the forecast, the cohort and the cost.</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="stop" id="stop-approve">
+            <div class="pin">3</div>
+            <div class="stop-body">
+              <div>
+                <h3>Approve what the agent already prepared</h3>
+                <p>At 05:42 a Cortex Agent ran every step inside the playbook. It asked Cortex Analyst over the
+                  business's semantic view, chose the 6-hour case, selected 9,200 motor customers and drafted one
+                  message per level. Sending is the one step it can't do.</p>
+                <span class="tag flood">Cortex Agents</span><span class="tag flood">Cortex Analyst</span><span class="tag">Semantic View</span><span class="tag">Human approval</span>
+              </div>
+              <figure>
+                <div class="shot"><img src="images/03-agent-review.jpg" width="1800" height="1125" loading="lazy"
+                  alt="Flood Warning agent review: four steps done by the agent with timestamps, Send waiting for approval, and the agent's own explanation of why it planned for 6 hours of rain" /></div>
+                <figcaption><b>Agent review.</b> Each step, its timestamp, and the agent's reasoning in its own words.</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="stop" id="stop-send">
+            <div class="pin">4</div>
+            <div class="stop-body">
+              <div>
+                <h3>Send, and the next best action lands in an inbox</h3>
+                <p>Approve &amp; Send queues the messages in Snowflake, and the Campaign Hub tracks both campaigns.
+                  In the live app, Snowflake also emails the presenter the top next best action with its
+                  AI-drafted message. The hosted demo sends nothing.</p>
+                <span class="tag">SYSTEM$SEND_SNOWFLAKE_NOTIFICATION</span><span class="tag">Campaign state in Snowflake</span>
+                <div class="mail" id="email-example" role="group" aria-label="Example next best action email">
+                  <div class="mail-head">
+                    <div><span>From</span> <b>Snowflake</b> <span>· to the presenter</span></div>
+                    <div><b>Next best action · Teal Insurance Flood Warning: Heavy rain warning today - move your car if safe</b></div>
+                  </div>
+                  <div class="mail-body"><span class="lvl">L3</span> Tow truck on standby <span class="muted">· plus the AI-drafted message and the L1 to L3 ladder</span></div>
+                  <div class="mail-foot">From a live run, as logged in SDP_TEAL.DATA.EMAIL_LOG</div>
+                </div>
+              </div>
+              <figure>
+                <div class="shot"><img src="images/04-hub-active.jpg" width="1800" height="1125" loading="lazy"
+                  alt="Agentic Campaign Hub with two active campaigns: Haze Outreach reaching 1,911 customers and Flood Warning reaching 8,741 motor customers, S$427k expected value in total" /></div>
+                <figcaption><b>Agentic Campaign Hub.</b> Both campaigns running: 10,652 people reached, S$427k expected value.</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+
+        <h3 id="more-from-the-demo">More from the demo</h3>
+        <div class="gallery">
+          <figure id="gallery-architecture">
+            <div class="shot"><img src="images/05-architecture.jpg" width="1800" height="1125" loading="lazy"
+              alt="Under the hood: four lanes from sources into Snowflake, intelligence (ML model, semantic views, Cortex Agents) and activation (React front end, email trigger, campaign state) with the object names and row counts" /></div>
+            <figcaption><b>Under the hood.</b> Every object the demo uses, from 162,505 NEA readings to the email trigger.</figcaption>
+          </figure>
+          <figure id="gallery-data-flow">
+            <div class="shot"><img src="images/06-data-flow.jpg" width="1800" height="1125" loading="lazy"
+              alt="Interactive data-flow diagram with step 6 of the agent path highlighted: AI_COMPLETE drafts one message per level, with a side panel listing the procedures it runs" /></div>
+            <figcaption><b>Watch the data flow.</b> Play each path, or click a node for its Snowflake objects and figures.</figcaption>
+          </figure>
+          <figure id="gallery-pick-business">
+            <div class="shot"><img src="images/07-pick-business.jpg" width="1800" height="1125" loading="lazy"
+              alt="Start screen: pick Insurance, Automotive or Energy, each with its persona and its Investigate and Approve campaigns" /></div>
+            <figcaption><b>Three businesses.</b> The persona, data and labels follow the business you pick.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="problem" id="capabilities" aria-labelledby="capabilities-title">
+      <div class="wrap">
+        <div class="eyebrow">Under the hood</div>
+        <h2 id="capabilities-title">Snowflake capabilities, as used live</h2>
+        <p class="muted narrow">Everything runs in one Snowflake account (database SDP_TEAL). The hosted demo replays a snapshot of the same objects.</p>
+        <div class="table-wrap">
+          <table id="capabilities-table">
+            <thead><tr><th>Capability</th><th>How the demo uses it</th><th>Objects</th></tr></thead>
+            <tbody>
+              <tr><td>Snowflake ML Forecast</td><td>One model, one series per business, trained on real NEA PSI from two days earlier. Turns “how long will the haze last” into extra demand and a cost of doing nothing, with a 90% interval.</td><td><code>TEAL_HAZE_DEMAND_FORECAST</code></td></tr>
+              <tr><td>Semantic Views</td><td>Business names for the tables, joins and metrics, so the agent can ask questions in plain language.</td><td><code>SV_TEAL_INSURANCE</code>, <code>SV_TEAL_AUTOMOTIVE</code>, <code>SV_TEAL_ENERGY</code></td></tr>
+              <tr><td>Cortex Agents</td><td>One agent per business prepares the flood campaign with four tools: Cortex Analyst, scenario_options, plan_campaign and draft_messages. It stops before send.</td><td><code>TEAL_INSURANCE_AGENT</code>, <code>TEAL_AUTOMOTIVE_AGENT</code>, <code>TEAL_ENERGY_AGENT</code></td></tr>
+              <tr><td>AI_COMPLETE</td><td>Writes the morning brief and one message per next best action level. Rules decide; AI writes.</td><td><code>BUILD_BRIEF</code>, <code>DRAFT_MESSAGES</code></td></tr>
+              <tr><td>Snowflake notifications</td><td>Emails the presenter the next best action when a campaign is sent, once per send.</td><td><code>SEND_NBA_EMAIL</code>, <code>TEAL_EMAIL_INT</code></td></tr>
+              <tr><td>Snowflake App Runtime</td><td>Hosts the Next.js app next to the data. One state API reads everything; every button calls a procedure.</td><td><code>SDP_TEAL.APP.SDP_TEAL</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="start" aria-labelledby="start-title">
+      <div class="wrap">
+        <div class="eyebrow">Get started</div>
+        <h2 id="start-title">Try it in your browser, then see it live</h2>
+        <div class="start-grid">
+          <div class="panel" id="start-browser">
+            <h3>1 · No account needed</h3>
+            <p>Open the <a href="try/">hosted demo</a>. Pick a business, take the Investigate path for the haze and the
+              Approve path for the flood, then open Under the hood. Your clicks stay in your browser; Reset demo on the
+              first screen clears them.</p>
+            <p><a class="btn btn-go" href="try/">Try the demo →</a></p>
+          </div>
+          <div class="panel" id="start-live">
+            <h3>2 · The live app</h3>
+            <p>The same screens on Snowflake App Runtime, where the buttons run procedures and the agent can be re-run
+              on the spot. To build it in an account:</p>
+            <ol>
+              <li>Create the <code>SDP_TEAL</code> database and the <code>SDP_TEAL_WH</code> warehouse, and load the hourly
+                NEA PSI readings (the scripts read <code>HAZE_DEMO_DB.RAW.NEA_PSI_HOURLY</code>).</li>
+              <li>Run <code>db/teal/10</code> to <code>70</code> in order, then re-run <code>40_procs.sql</code>.</li>
+              <li>Run the overnight prep: <code>CALL SDP_TEAL.DATA.RUN_PREP();</code></li>
+              <li>Deploy the app: <code>snow app deploy</code>.</li>
+            </ol>
+          </div>
+          <div class="panel" id="start-cortex-code">
+            <h3>3 · Make it yours with Cortex Code</h3>
+            <ul>
+              <li>“Map my customer's policy and claims tables to the Teal Insurance shapes as views. Don't change any source objects.”</li>
+              <li>“Add a third risk, a heatwave, with its own playbook and next best action rules.”</li>
+              <li>“Retrain the haze forecast on our demand history and show me the interval before you deploy.”</li>
+            </ul>
+            <p class="muted">After a live run, <code>scripts/build-try.sh</code> rebuilds the hosted demo from the new snapshot.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Owner: Jackson Staub · Last reviewed: December 2026 · <a href="https://github.com/sfc-gh-jastaub/sdp-teal">Source on GitHub</a></p>
+      <p>This is an illustrative demo provided as-is. It is not an official Snowflake product and is not supported by
+        Snowflake Support. PSI readings are public NEA data; every business, customer and figure is synthetic. Review
+        and test before any production use.</p>
+    </div>
+  </footer>
+
+</body>
+</html>

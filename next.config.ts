@@ -6,7 +6,7 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const nextConfig: NextConfig = {
   output: isPages ? "export" : "standalone",
   ...(basePath ? { basePath, assetPrefix: basePath } : {}),
-  ...(isPages ? { images: { unoptimized: true } } : {}),
+  ...(isPages ? { images: { unoptimized: true }, trailingSlash: true } : {}),
   serverExternalPackages: ["snowflake-sdk"],
   typescript: { ignoreBuildErrors: false },
   eslint: { ignoreDuringBuilds: true },

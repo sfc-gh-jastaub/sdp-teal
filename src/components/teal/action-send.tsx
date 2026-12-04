@@ -22,7 +22,7 @@ export function ActionSend({ biz, scenario: s, mode, setting, onSend }: {
   biz: Business; scenario: Scenario; mode: "you" | "agent"; setting: number; onSend?: () => void;
 }) {
   const router = useRouter();
-  const { redraft, connected } = useTeal();
+  const { redraft, connected, hosted } = useTeal();
   const agent = mode === "agent";
   const p = plan(s, setting);
   const recipients = recipientsOf(s);
@@ -157,7 +157,7 @@ export function ActionSend({ biz, scenario: s, mode, setting, onSend }: {
             ? <>The agent prepared everything above. <b>Sending is the one step it can&apos;t do.</b></>
             : sending
               ? <>Sending <b style={{ color: "var(--accent)", fontFeatureSettings: '"tnum"' }}>{fmtInt(count)}</b> of {fmtInt(p.eligible)} messages…</>
-              : <>Send {fmtInt(p.eligible)} messages for {biz.haze.name}. Expected: {fmtInt(p.eventsRecovered)} {s.eventNoun} {s.eventVerb}, {fmtSgd(p.net)} net value.{connected ? <> Snowflake emails you the next best action.</> : null}</>}
+              : <>Send {fmtInt(p.eligible)} messages for {biz.haze.name}. Expected: {fmtInt(p.eventsRecovered)} {s.eventNoun} {s.eventVerb}, {fmtSgd(p.net)} net value.{connected ? <> Snowflake emails you the next best action.</> : hosted ? <> In the live app, Snowflake also emails the next best action.</> : null}</>}
         </div>
         {agent
           ? <Link href="/review" className="btn-ghost" style={{ textDecoration: "none" }}>Back to Agent Review</Link>

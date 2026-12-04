@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, CloudRain, Gauge, Inbox, Layers, Moon, Palette, Repeat, Sun, Wind, type LucideIcon } from "lucide-react";
 import { useTeal } from "@/lib/teal/state";
+import { HostedBanner } from "@/components/teal/hosted-banner";
 
 // Teal Enterprises shell: Snowflake mark + "Teal Enterprises · <business>", the persona, and the
 // menu: Operations Dashboard · Agentic Campaign Hub · the two campaigns, relabelled per business
@@ -64,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   if (isEmbed || pathname === "/") {
-    return <div style={{ minHeight: "100vh", overflowY: "auto", background: "var(--bg-primary)" }}>{children}</div>;
+    return <div style={{ minHeight: "100vh", overflowY: "auto", background: "var(--bg-primary)" }}><HostedBanner />{children}</div>;
   }
 
   const nav: NavItem[] = [
@@ -148,8 +149,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main style={{ flex: 1, padding: "24px 32px", overflowY: "auto", position: "relative", background: "var(--bg-primary)" }}>
-        {children}
+      <main style={{ flex: 1, padding: 0, overflowY: "auto", position: "relative", background: "var(--bg-primary)" }}>
+        <HostedBanner />
+        <div style={{ padding: "24px 32px" }}>{children}</div>
       </main>
     </div>
   );
