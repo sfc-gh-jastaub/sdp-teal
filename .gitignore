@@ -1,0 +1,17 @@
+# dependencies and build output
+node_modules/
+.next/
+out/
+output/
+*.tsbuildinfo
+
+# local env and secrets
+.env*
+!.env.example
+
+# logs and OS files
+*.log
+snowflake.log
+.DS_Store
+__pycache__/
+*.pyc

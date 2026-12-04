@@ -1,0 +1,457 @@
+#!/usr/bin/env node
+// ═══════════════════════════════════════════════════════════════════════
+// SDP v5.0 — Phase 5C Seed Data Generator (industry-neutral, config-driven)
+// Step 1: npx tsx db/export-seed-config.ts > db/seed-config.json
+// Step 2: node db/seed-generator.js > db/50_seed_data.sql
+// Mirrors src/lib/statement-cube.ts so DB totals reconcile with the app cube.
+// Sign convention: costs stored POSITIVE (subtracted in calc-values); rev-ded NEGATIVE.
+// ═══════════════════════════════════════════════════════════════════════
+
+const DB = "SDP_INSUREME";   // Phase 4B substitutes before running
+const fs = require("fs");
+const path = require("path");
+const cfgPath = path.join(__dirname, "seed-config.json");
+if (!fs.existsSync(cfgPath)) {
+  console.error("db/seed-config.json missing — run: npx tsx db/export-seed-config.ts > db/seed-config.json");
+  process.exit(1);
+}
+const CFG = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+
+// statement-cube.ts writes these fixed leaf IDs — the config COA must define them
+const CUBE_LEAVES = ["rev-gross", "rev-ded", "cogs-mat", "cogs-lab", "cogs-oh", "opex-sm", "opex-rd", "opex-ga",
+  "da-plants", "da-facilities", "da-tech", "nonop-ii", "nonop-ie", "nonop-oth", "tax"];
+const _coaIds = new Set([...CFG.coa.is, ...CFG.coa.bs, ...CFG.coa.cf].map(a => a.id));
+const _missing = CUBE_LEAVES.filter(id => !_coaIds.has(id));
+if (_missing.length) console.error(`WARNING: config COA lacks statement-cube leaf IDs: ${_missing.join(", ")}`);
+
+const F = CFG.financials;
+const ENTITIES = CFG.dimensions.find(d => d.key === "primary").values;
+const BUS = CFG.dimensions.find(d => d.key === "secondary").values;
+const CUR = CFG.currency;
+const T = F.tradeDeductionPct;                 // gross = net × (1 + T)
+const TAX = F.effectiveTaxRate;
+// optional CONFIG.cfRatios (mirrors statement-cube _cfR)
+const CFR = Object.assign({ dwcPct: 0.025, acqPct: 0.011 }, CFG.cfRatios || {});
+// optional CONFIG.nonopRatios (mirrors statement-cube _nonop)
+const NONOP = Object.assign({ interestIncome: 0.002, interestExpense: 0.0105, other: -0.0021 }, CFG.nonopRatios || {});
+const [COGS_MAT = 0.555, COGS_LAB = 0.220] = CFG.cogsShares;   // cogs-mat, cogs-lab; remainder → cogs-oh
+const OPEX_SPLIT = CFG.opexSplit;   // derived exactly as in statement-cube.ts
+const BS = CFG.bsRatios;
+
+// Version id → config version key, periods seeded
+// Source-system label for GL rows (column is VARCHAR(50))
+const SOURCE_SYSTEM = String(CFG.sourceSystem || "ERP").slice(0, 50);
+if (String(CFG.sourceSystem || "").length > 50) console.error(`sourceSystem truncated to 50 chars: "${SOURCE_SYSTEM}"`);
+// Budget year for the planning calendar (set budgetYear in the IndustryConfig, e.g. 2027)
+const BY = Number(CFG.budgetYear || 2026);
+// Fiscal calendar: fiscalYearStartMonth (default 1 = calendar). FY<y> ends in calendar year y,
+// e.g. start month 10 → FY2027 = 2026-10 … 2027-09. Mirrors src/lib/fiscal.ts.
+const FYS = Number(CFG.fiscalYearStartMonth || 1);
+// fiscalYearNaming "start": FY<y> STARTS in calendar year y (Takeda: FY2026 = 2026-04 … 2027-03). Mirrors FY_NAME_OFFSET.
+const FYO = CFG.fiscalYearNaming === "start" && FYS > 1 ? 1 : 0;
+const CY = Number(CFG.currentYear || 2026);
+const p2 = (n) => String(n).padStart(2, "0");
+const MONTHS = (fy, n = 12) => Array.from({ length: n }, (_, i) => {
+  const c = (FYS - 1) + i;                       // months from January of the FY start year
+  const y = fy + FYO - (FYS > 1 ? 1 : 0) + Math.floor(c / 12);
+  return `${y}-${p2((c % 12) + 1)}`;
+});
+const calMonth = (period) => Number(period.slice(5, 7));   // seasonality arrays are Jan–Dec
+const SW = ((CFG.versions || []).find(v => v.type === "FORECAST" && v.switchoverPeriod) || {}).switchoverPeriod || `${CY}-10`;
+const CLOSE = (() => { const [y, m] = SW.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${p2(m - 1)}`; })();
+const YTD_N = MONTHS(CY).filter(p => p <= CLOSE).length;   // closed months of the current FY
+const HAS_PY2 = CFG.financials.versionMultipliers["prior-year-2"] !== undefined;
+const VERSIONS = [
+  { id: 1, key: "actuals",       periods: MONTHS(CY - 1) },
+  { id: 2, key: "aop-fy26",      periods: MONTHS(CY) },
+  { id: 3, key: "reforecast-q3", periods: MONTHS(CY) },
+  { id: 4, key: "prior-year",    periods: MONTHS(CY - 2) },
+  ...(YTD_N > 0 ? [{ id: 5, key: "actuals-fy26", periods: MONTHS(CY, YTD_N) }] : []),   // YTD to the close month
+  ...(HAS_PY2 ? [{ id: 6, key: "prior-year-2", periods: MONTHS(CY - 3) }] : []),       // optional 3rd actuals year
+];
+// financial-statements page reads these fixed version keys
+for (const v of VERSIONS) {
+  if (CFG.financials.versionMultipliers[v.key] === undefined) {
+    console.error(`financials.versionMultipliers is missing key "${v.key}"`); process.exit(1);
+  }
+}
+
+function esc(s) { return String(s).replace(/'/g, "''"); }
+const lines = [];
+const emit = (s) => lines.push(s);
+
+emit(`-- Phase 5B: Seed Data — ${CFG.company.full} (generated by db/seed-generator.js)`);
+emit(`USE DATABASE ${DB};`);
+emit(`USE SCHEMA PUBLIC;`);
+emit(``);
+
+// ═══════════ VERSIONS ═══════════
+emit(`-- ═════════════ VERSIONS ═════════════`);
+emit(`INSERT INTO ${DB}.PUBLIC.FACT_PLAN_VERSION (VERSION_ID, VERSION_NAME, VERSION_TYPE, IS_LOCKED, SWITCHOVER_PERIOD, IS_CURRENT, CREATED_BY) VALUES`);
+emit(CFG.versions.map(v =>
+  `  (${v.id}, '${esc(v.label)}', '${v.type}', ${v.locked}, ${v.switchoverPeriod ? `'${v.switchoverPeriod}'` : "NULL"}, ${v.id === 3}, 'SYSTEM')`
+).join(",\n") + ";");
+emit(``);
+
+// ═══════════ DIMENSION MEMBERS ═══════════
+emit(`-- ═════════════ DIMENSION MEMBERS ═════════════`);
+const DIM_KEY = { primary: "dim_primary", secondary: "dim_secondary", tertiary: "dim_tertiary", quaternary: "dim_quaternary", quinary: "dim_5", senary: "dim_6" };
+const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const DIMS = CFG.dimensions.map((d, i) => [slug(d.label), DIM_KEY[d.key], `d${i + 1}`, d.values]);
+const dimRows = [];
+for (const [name, key, prefix, values] of DIMS) {
+  values.forEach((v, i) => dimRows.push(`('${prefix}-${i + 1}', '${name}', '${key}', '${esc(v)}', '${esc(v)}', '${esc(v)}', NULL, 0, ${i + 1}, TRUE, TRUE)`));
+}
+emit(`INSERT INTO ${DB}.PUBLIC.DIM_DIMENSION_MEMBER (MEMBER_ID, DIMENSION_NAME, DIMENSION_KEY, MEMBER_CODE, MEMBER_NAME, DISPLAY_NAME, PARENT_MEMBER_ID, LEVEL_NUMBER, SORT_ORDER, IS_ACTIVE, BREAKBACK_ENABLED) VALUES`);
+emit(dimRows.join(",\n") + ";");
+emit(``);
+
+// ═══════════ CHART OF ACCOUNTS (from CFG.coa) ═══════════
+emit(`-- ═════════════ CHART OF ACCOUNTS ═════════════`);
+function isSection(id) {
+  if (id.startsWith("rev")) return "Revenue";
+  if (id.startsWith("cogs")) return "COGS";
+  if (id.startsWith("opex")) return "Operating Expenses";
+  if (id === "da" || id.startsWith("da-")) return "D&A";
+  if (id.startsWith("nonop")) return "Non-Operating";
+  if (id === "tax") return "Tax";
+  return "Profitability";
+}
+function bsSection(id, parentOf) {
+  let p = id;
+  while (parentOf[p] && !["bs-ca", "bs-nca", "bs-cl", "bs-ncl", "bs-equity"].includes(p)) p = parentOf[p];
+  return { "bs-ca": "Current Assets", "bs-nca": "Non-Current Assets", "bs-cl": "Current Liabilities", "bs-ncl": "Non-Current Liabilities", "bs-equity": "Equity" }[p]
+    || (id === "bs-assets" ? "Assets" : "Liabilities & Equity");
+}
+function cfSection(id, parentOf) {
+  const p = parentOf[id] || id;
+  return { cfo: "Operating", cfi: "Investing", cff: "Financing" }[p] || "Summary";
+}
+const CREDIT = new Set(["rev", "rev-gross", "gp", "ebitda", "ebit", "ebt", "ni", "nonop", "nonop-ii", "nonop-oth"]);
+const coaRows = [];
+let sort = 10;
+for (const [type, list] of [["IS", CFG.coa.is], ["BS", CFG.coa.bs], ["CF", CFG.coa.cf], ["STAT", CFG.coa.statistical || []]]) {
+  const parentOf = {};
+  list.forEach(a => (a.children || []).forEach(c => { if (!parentOf[c]) parentOf[c] = a.id; }));
+  for (const a of list) {
+    const section = type === "IS" ? isSection(a.id) : type === "BS" ? bsSection(a.id, parentOf) : type === "CF" ? cfSection(a.id, parentOf) : "Statistical";
+    const isLeaf = !a.isGroup && a.source === "gl";
+    let sign = "debit";
+    if (type === "IS") sign = CREDIT.has(a.id) ? "credit" : "debit";
+    if (type === "BS") sign = (section.includes("Liabilities") || section === "Equity") ? "credit" : "debit";
+    // parent: within IS only group-level structural parents (avoid gp→rev style roll-ups being treated as parents)
+    const parent = parentOf[a.id] && !["gp", "ebitda", "ebit", "ebt", "ni", "cf-net", "cf-end-cash", "fcf"].includes(parentOf[a.id]) ? parentOf[a.id] : null;
+    coaRows.push(`('${a.id}', '${esc(a.label)}', '${type}', '${esc(section)}', ${parent ? `'${parent}'` : "NULL"}, ${isLeaf}, '${sign}', ${sort}, TRUE, ${isLeaf})`);
+    sort += 1;
+  }
+}
+emit(`INSERT INTO ${DB}.PUBLIC.DIM_ACCOUNT (ACCOUNT_CODE, ACCOUNT_NAME, ACCOUNT_TYPE, STATEMENT_SECTION, PARENT_ACCOUNT_CODE, IS_LEAF, SIGN_CONVENTION, SORT_ORDER, IS_ACTIVE, BREAKBACK_ENABLED) VALUES`);
+emit(coaRows.join(",\n") + ";");
+emit(``);
+
+// ═══════════ FACT_PLAN_ENTRY ═══════════
+emit(`-- ═════════════ FACT_PLAN_ENTRY ═════════════`);
+let entryCount = 0;
+const batchSize = 500;
+let batch = [];
+function flush() {
+  if (!batch.length) return;
+  emit(`INSERT INTO ${DB}.PUBLIC.FACT_PLAN_ENTRY (ENTRY_ID, VERSION_ID, MODULE, ACCOUNT_CODE, DIM_PRIMARY, DIM_SECONDARY, DIM_TERTIARY, DIM_QUATERNARY, DIM_5, PERIOD, AMOUNT, INPUT_METHOD, CREATED_BY) VALUES`);
+  emit(batch.join(",\n") + ";");
+  batch = [];
+}
+function add(versionId, module, acct, entity, bu, period, amount) {
+  entryCount++;
+  batch.push(`('pe-${entryCount}', ${versionId}, '${module}', '${acct}', '${esc(entity)}', '${esc(bu)}', 'ALL', 'ALL', 'ALL', '${period}', ${amount.toFixed(2)}, 'SEED', 'SYSTEM')`);
+  if (batch.length >= batchSize) flush();
+}
+
+// IS flows for one month of one BU × entity cell (monthly net revenue `net`)
+const OPEN_MULT = CFG.forecastOpenMonthCogsMult || {};   // optional open-month phasing of the forecast
+// optional calibration hooks (mirror statement-cube): GTN rate by BU / version, function OpEx by version,
+// monthly phasing by version (seed only — statement-cube is annual)
+const TD_BU = CFG.tradeDeductionPctByBu || {}, TD_VER = CFG.tradeDeductionPctByVersion || {};
+const tdp = (bu, vkey) => TD_BU[bu] ?? TD_VER[vkey] ?? T;
+const OPEX_VER = CFG.opexByVersion || {};
+const SEASON_VER = CFG.seasonalityByVersion || {};
+const GSEASON_VER = CFG.grossSeasonalityByVersion || {};   // optional written-vs-earned phasing (seed only)
+const grossOf = (bu, vkey, net, annualNet, td, period) => {
+  const g = GSEASON_VER[vkey] && GSEASON_VER[vkey][bu];
+  return g ? annualNet * (1 + td) / 12 * g[calMonth(period) - 1] : net * (1 + td);
+};
+const ESH_VER = CFG.entitySharesByVersion || {};   // optional per-version BU -> entity shares (seed only)
+const shareOf = (bu, entity, vkey) => ((ESH_VER[vkey] || {})[bu] || F.buEntityShares[bu])[entity] || 0;
+const seasonOf = (bu, vkey) => (SEASON_VER[vkey] && SEASON_VER[vkey][bu]) || CFG.seasonalityByBu[bu];
+function isFlows(bu, net, vkey, period) {
+  // optional version-specific COGS/impairment multiplier (mirrors statement-cube cogsVersionMult)
+  const cmult = ((CFG.cogsVersionMult || {})[bu] || {})[vkey] || 1;
+  const omult = (vkey === "reforecast-q3" && period && period >= SW) ? (OPEN_MULT[bu] || 1) : 1;
+  const cogs = net * F.buCogsPct[bu] * cmult * omult;
+  const opexPct = F.buOpexPct[bu];
+  const da = net * F.buDaPct[bu];
+  const nr = Object.assign({}, NONOP, (NONOP.byVersion || {})[vkey] || {});   // optional per-version override
+  const ii = net * nr.interestIncome, ie = net * nr.interestExpense, oth = net * nr.other;
+  const sm = OPEX_VER[vkey] ? net * OPEX_VER[vkey].sm : net * opexPct * OPEX_SPLIT.sm;
+  const ga = OPEX_VER[vkey] ? net * OPEX_VER[vkey].ga : net * opexPct * OPEX_SPLIT.ga;
+  const rd = OPEX_VER[vkey] ? net * OPEX_VER[vkey].rd : net * opexPct * OPEX_SPLIT.rd;
+  const ebt = net - cogs - sm - ga - rd - da + ii - ie + oth;
+  const tax = Math.max(0, ebt) * TAX;
+  return { cogs, sm, ga, rd, da, ii, ie, oth, ebt, tax, ni: ebt - tax };
+}
+
+const totals = {};   // version → annual net revenue (for the calibration report)
+for (const ver of VERSIONS) {
+  totals[ver.id] = 0;
+  for (const bu of BUS) {
+    const growth = F.versionMultipliers[ver.key] + ((F.buGrowthDeltas[bu] || {})[ver.key] || 0);
+    const season = seasonOf(bu, ver.key);
+    for (const entity of ENTITIES) {
+      const share = shareOf(bu, entity, ver.key);
+      if (share <= 0) continue;
+      const annualNet = F.buRevenues[bu] * share * growth;
+      const annualCogs = annualNet * F.buCogsPct[bu];
+      // Balance-sheet balances (statement-cube ratios on annual net revenue)
+      const ar = annualNet * (BS.dso / 365), inv = annualCogs * (BS.dio / 365), ap = annualCogs * (BS.dpo / 365);
+      const cash = annualNet * 0.126, prepaid = annualNet * 0.042, ppe = annualNet * BS.ppeToRevenue, accum = -ppe * 0.40;
+      const intang = annualNet * 0.442, otherNca = annualNet * 0.147;
+      const accrued = annualNet * 0.016, stDebt = annualNet * 0.084, defRev = annualNet * 0.095, ltDebt = annualNet * 0.337, defTax = annualNet * 0.089, otherNcl = annualNet * 0.137;
+      const equity = (cash + ar + inv + prepaid + ppe + accum + intang + otherNca) - (ap + accrued + stDebt + defRev + ltDebt + defTax + otherNcl);
+      const BAL = {
+        "bs-cash": cash, "bs-ar": ar, "bs-inv-rm": inv * 0.40, "bs-inv-wip": inv * 0.25, "bs-inv-fg": inv * 0.35, "bs-prepaid": prepaid,
+        "bs-ppe-gross": ppe, "bs-accum-dep": accum, "bs-intangibles": intang, "bs-other-nca": otherNca,
+        "bs-ap": ap, "bs-accrued": accrued, "bs-st-debt": stDebt, "bs-def-rev": defRev,
+        "bs-lt-debt": ltDebt, "bs-def-tax": defTax, "bs-other-ncl": otherNcl,
+        "bs-share-cap": equity * 0.30, "bs-retained": equity * 0.68, "bs-oci": equity * 0.02,
+      };
+      ver.periods.forEach((period, m) => {
+        const s = season[calMonth(period) - 1];
+        const net = annualNet / 12 * s;
+        totals[ver.id] += net;
+        const f = isFlows(bu, net, ver.key, period);
+        const td = tdp(bu, ver.key);
+        const gross = grossOf(bu, ver.key, net, annualNet, td, period);
+        add(ver.id, "revenue", "rev-gross", entity, bu, period, gross);
+        add(ver.id, "revenue", "rev-ded", entity, bu, period, net - gross);
+        add(ver.id, "cogs", "cogs-mat", entity, bu, period, f.cogs * COGS_MAT);
+        add(ver.id, "cogs", "cogs-lab", entity, bu, period, f.cogs * COGS_LAB);
+        add(ver.id, "cogs", "cogs-oh", entity, bu, period, f.cogs * (1 - COGS_MAT - COGS_LAB));
+        add(ver.id, "opex", "opex-sm", entity, bu, period, f.sm);
+        add(ver.id, "opex", "opex-rd", entity, bu, period, f.rd);
+        add(ver.id, "opex", "opex-ga", entity, bu, period, f.ga);
+        add(ver.id, "da", "da-plants", entity, bu, period, f.da * 0.60);
+        add(ver.id, "da", "da-facilities", entity, bu, period, f.da * 0.25);
+        add(ver.id, "da", "da-tech", entity, bu, period, f.da * 0.15);
+        add(ver.id, "non-operating", "nonop-ii", entity, bu, period, f.ii);
+        add(ver.id, "non-operating", "nonop-ie", entity, bu, period, f.ie);
+        add(ver.id, "non-operating", "nonop-oth", entity, bu, period, f.oth);
+        add(ver.id, "tax", "tax", entity, bu, period, f.tax);
+        for (const [acct, amt] of Object.entries(BAL)) add(ver.id, "balance-sheet", acct, entity, bu, period, amt);
+        // Cash flow (monthly flows, statement-cube annual ratios ÷ 12 × season)
+        const k = s / 12;
+        const CF = {
+          "cf-ni": f.ni, "cf-da": f.da,
+          "cf-dar": -ar * 0.02 * k, "cf-dinv": -inv * 0.015 * k, "cf-dap": ap * 0.01 * k, "cf-dwc": -annualNet * CFR.dwcPct * k,
+          "cf-capex": -annualNet * BS.capexToRevenue * k, "cf-acq": -annualNet * CFR.acqPct * k,
+          "cf-debt": -annualNet * BS.debtRepaymentPct * k, "cf-div": -annualNet * BS.dividendPct * k,
+        };
+        for (const [acct, amt] of Object.entries(CF)) add(ver.id, "cash-flow", acct, entity, bu, period, amt);
+        // Opening cash derived so closing cash (opening + net change) ties to bs-cash
+        const cfNet = Object.values(CF).reduce((a, b) => a + b, 0);
+        add(ver.id, "cash-flow", "cf-beg-cash", entity, bu, period, cash - cfNet);
+      });
+    }
+  }
+}
+flush();
+emit(``);
+emit(`-- Total FACT_PLAN_ENTRY rows: ${entryCount}`);
+for (const v of VERSIONS) emit(`-- Version ${v.id} (${v.key}) net revenue seeded: ${CUR} ${(totals[v.id] / 1e9).toFixed(2)}B over ${v.periods.length} months`);
+emit(``);
+
+// ═══════════ GL ACCOUNTS + MAPPINGS + ACTUALS ═══════════
+emit(`-- ═════════════ GL ACCOUNTS + MAPPINGS ═════════════`);
+const IS_LEAVES = CFG.coa.is.filter(a => !a.isGroup && a.source === "gl");
+const BS_LEAVES = CFG.coa.bs.filter(a => !a.isGroup && a.source === "gl");
+const CF_LEAVES = CFG.coa.cf.filter(a => !a.isGroup && a.source === "gl");
+const glDefs = [
+  ...IS_LEAVES.map(a => [a.id, a.label, isSection(a.id), "P&L"]),
+  ...BS_LEAVES.map(a => [a.id, a.label, "Balance Sheet", "BS"]),
+  ...CF_LEAVES.map(a => [a.id, a.label, "Cash Flow", "CF"]),
+];
+emit(`INSERT INTO ${DB}.PUBLIC.DIM_GL_ACCOUNT (GL_ACCOUNT_CODE, GL_ACCOUNT_NAME, GL_ACCOUNT_GROUP, GL_ACCOUNT_TYPE, IS_ACTIVE, SOURCE_SYSTEM) VALUES`);
+emit(glDefs.map(([code, name, group, type]) => `('GL-${code}', '${esc(name)}', '${esc(group)}', '${type}', TRUE, '${esc(SOURCE_SYSTEM)}')`).join(",\n") + ";");
+emit(``);
+emit(`INSERT INTO ${DB}.PUBLIC.MAP_GL_TO_PLAN (MAPPING_ID, GL_ACCOUNT_CODE, PLAN_ACCOUNT_CODE, ENTITY_FILTER, MULTIPLIER, MAPPING_SOURCE, AI_CONFIDENCE, MAPPED_BY, MAPPED_AT, IS_ACTIVE) VALUES`);
+emit(glDefs.map(([code], i) => `('map-${i + 1}', 'GL-${code}', '${code}', 'ALL', 1.0, 'MANUAL', NULL, 'SYSTEM', CURRENT_TIMESTAMP(), TRUE)`).join(",\n") + ";");
+emit(``);
+
+// GL actuals: income statement leaves for closed FY2025 (mirrors version 1)
+// and FY2026 YTD (mirrors version 5) so current-year variance reports have actuals
+emit(`-- ═════════════ FACT_GL_ACTUALS (FY2025 + FY2026 YTD) ═════════════`);
+let glCount = 0;
+let glBatch = [];
+function flushGl() {
+  if (!glBatch.length) return;
+  emit(`INSERT INTO ${DB}.PUBLIC.FACT_GL_ACTUALS (GL_ENTRY_ID, GL_ACCOUNT_CODE, DIM_PRIMARY, DIM_SECONDARY, DIM_TERTIARY, PERIOD, AMOUNT, CURRENCY, FISCAL_YEAR, FISCAL_PERIOD, SOURCE_SYSTEM) VALUES`);
+  emit(glBatch.join(",\n") + ";");
+  glBatch = [];
+}
+let GL_PRODUCT = "ALL";
+function addGl(acct, entity, bu, period, m, amount, fy) {
+  glCount++;
+  glBatch.push(`('gl-${glCount}', 'GL-${acct}', '${esc(entity)}', '${esc(bu)}', '${esc(GL_PRODUCT)}', '${period}', ${amount.toFixed(2)}, '${CUR}', ${fy}, ${m + 1}, '${esc(SOURCE_SYSTEM)}')`);
+  if (glBatch.length >= batchSize) flushGl();
+}
+const GL_YEARS = VERSIONS.filter(v => ["actuals", "prior-year", "actuals-fy26", "prior-year-2"].includes(v.key))
+  .map(v => ({ fy: v.key === "actuals" ? CY - 1 : v.key === "prior-year" ? CY - 2 : v.key === "prior-year-2" ? CY - 3 : CY, key: v.key, periods: v.periods }));
+for (const gy of GL_YEARS) {
+  for (const bu of BUS) {
+    const growth = F.versionMultipliers[gy.key] + ((F.buGrowthDeltas[bu] || {})[gy.key] || 0);
+    for (const entity of ENTITIES) {
+      const share = shareOf(bu, entity, gy.key);
+      if (share <= 0) continue;
+      const annualNet = F.buRevenues[bu] * share * growth;
+      gy.periods.forEach((period, m) => {
+        const net = annualNet / 12 * seasonOf(bu, gy.key)[calMonth(period) - 1];
+        const f = isFlows(bu, net, gy.key);
+        const td = tdp(bu, gy.key);
+        const vals = {
+          "rev-gross": grossOf(bu, gy.key, net, annualNet, td, period), "rev-ded": net - grossOf(bu, gy.key, net, annualNet, td, period),
+          "cogs-mat": f.cogs * COGS_MAT, "cogs-lab": f.cogs * COGS_LAB, "cogs-oh": f.cogs * (1 - COGS_MAT - COGS_LAB),
+          "opex-sm": f.sm, "opex-rd": f.rd, "opex-ga": f.ga,
+          "da-plants": f.da * 0.60, "da-facilities": f.da * 0.25, "da-tech": f.da * 0.15,
+          "nonop-ii": f.ii, "nonop-ie": f.ie, "nonop-oth": f.oth, "tax": f.tax,
+        };
+        // Split each BU line across its service lines (DIM_TERTIARY) using product shares; 'ALL' when unmapped
+        const prods = (CFG.buProducts && CFG.buProducts[bu] && CFG.buProducts[bu].length) ? CFG.buProducts[bu] : ["ALL"];
+        const pTot = prods.reduce((t, p) => t + ((F.productShares || {})[p] || 0), 0) || prods.length;
+        for (const prod of prods) {
+          const ps = prods.length === 1 ? 1 : (((F.productShares || {})[prod] || 0) || 1) / pTot;
+          GL_PRODUCT = prod;
+          for (const [acct, amt] of Object.entries(vals)) addGl(acct, entity, bu, period, m, amt * ps, gy.fy);
+        }
+        GL_PRODUCT = "ALL";
+      });
+    }
+  }
+}
+flushGl();
+emit(`-- Total FACT_GL_ACTUALS rows: ${glCount}`);
+emit(``);
+
+// ═══════════ ADMIN SEED DATA ═══════════
+emit(`-- ═════════════ ADMIN SEED DATA ═════════════`);
+emit(`INSERT INTO ${DB}.PUBLIC.DIM_ROLE (ROLE_ID, ROLE_NAME, DESCRIPTION) VALUES
+  ('ADMIN', 'Administrator', 'Full system access'),
+  ('PLANNER', 'Planner', 'Edit plan data within scope'),
+  ('APPROVER', 'Approver', 'Approve/reject submissions'),
+  ('VIEWER', 'Viewer', 'Read-only access'),
+  ('AUDITOR', 'Auditor', 'Read-only + audit logs'),
+  ('CFO', 'Chief Financial Officer', 'Executive oversight');`);
+emit(``);
+emit(`INSERT INTO ${DB}.PUBLIC.DIM_USER (USER_ID, DISPLAY_NAME, EMAIL, ROLE_ID, IS_ACTIVE) VALUES
+  ('admin', 'System Admin', 'admin@company.com', 'ADMIN', TRUE),
+  ('cfo', '${esc(CFG.company.cfo)}', 'cfo@company.com', 'CFO', TRUE),
+  ('fp-lead', 'FP&A Lead', 'fpa@company.com', 'PLANNER', TRUE),
+  ('rev-planner', 'Revenue Planner', 'revenue@company.com', 'PLANNER', TRUE),
+  ('cost-planner', 'Cost Planner', 'cost@company.com', 'PLANNER', TRUE),
+  ('auditor', 'External Auditor', 'audit@company.com', 'AUDITOR', TRUE);`);
+emit(``);
+emit(`INSERT INTO ${DB}.PUBLIC.DIM_PLANNING_CALENDAR (EVENT_ID, CYCLE_ID, EVENT_TYPE, EVENT_NAME, START_DATE, END_DATE, ENTITY_ID, MODULE_ID, RESPONSIBLE_ROLE, NOTIFICATION_DAYS_BEFORE, IS_AUTO_LOCK, COLOR_HEX) VALUES
+  ('cal-01', 'FY${BY}', 'KICKOFF', 'FY${BY} Budget Kickoff', '${BY - 1}-09-01', '${BY - 1}-09-05', NULL, NULL, 'ADMIN', 7, FALSE, '#1E5FA0'),
+  ('cal-02', 'FY${BY}', 'SUBMISSION', 'Revenue Plan Due', '${BY - 1}-10-15', '${BY - 1}-10-15', NULL, 'revenue', 'PLANNER', 14, TRUE, '#2E7D32'),
+  ('cal-03', 'FY${BY}', 'SUBMISSION', 'Cost Plan Due', '${BY - 1}-10-22', '${BY - 1}-10-22', NULL, 'opex', 'PLANNER', 14, TRUE, '#E65100'),
+  ('cal-04', 'FY${BY}', 'REVIEW', 'Management Review', '${BY - 1}-11-02', '${BY - 1}-11-06', NULL, NULL, 'CFO', 7, FALSE, '#6A1B9A'),
+  ('cal-05', 'FY${BY}', 'APPROVAL', 'Board Approval', '${BY - 1}-12-08', '${BY - 1}-12-08', NULL, NULL, 'CFO', 14, TRUE, '#C62828'),
+  ('cal-06', 'FY${BY - 1}', 'REFORECAST', 'Q3 Reforecast Opens', '${BY - 1}-10-01', '${BY - 1}-10-20', NULL, NULL, 'PLANNER', 7, FALSE, '#00838F');`);
+emit(``);
+emit(`INSERT INTO ${DB}.PUBLIC.DIM_PLUGIN (PLUGIN_ID, PLUGIN_NAME, VERSION, AUTHOR, DESCRIPTION, IS_ACTIVE) VALUES
+  ('plg-cortex', 'Cortex AI Analyst', '2.1', 'Snowflake', 'AI-powered variance analysis and forecasting', TRUE),
+  ('plg-fx', 'Multi-Currency Engine', '1.0', 'SDP Core', 'Automatic FX translation and CTA tracking', TRUE),
+  ('plg-audit', 'Advanced Audit Trail', '1.0', 'SDP Core', 'Cell-level change tracking with time travel', TRUE),
+  ('plg-workflow', 'Approval Workflow', '1.0', 'SDP Core', 'Multi-step approval chains with delegation', FALSE);`);
+emit(``);
+emit(`INSERT INTO ${DB}.PUBLIC.DIM_FX_RATE_TYPE (RATE_TYPE_ID, DESCRIPTION, USAGE_RULE) VALUES
+  ('CLOSING', 'Period-end spot rate', 'BS monetary items'),
+  ('AVERAGE', 'Period average rate', 'IS flow items'),
+  ('HISTORICAL', 'Rate at origination', 'BS non-monetary items'),
+  ('BUDGET', 'Budget/plan rate', 'Plan-locked rates');`);
+emit(``);
+// Illustrative planning rates (MANUAL source, deterministic ±0.6% monthly drift) — replace with treasury rates
+const PER_USD = { USD: 1, EUR: 0.86, GBP: 0.74, CHF: 0.80, JPY: 148.0, CNY: 7.15, CAD: 1.37, AUD: 1.52 };
+const fxPairs = Object.keys(PER_USD).filter(c => c !== CUR).slice(0, 4)
+  .map(to => [CUR, to, PER_USD[to] / (PER_USD[CUR] || 1)]);
+const fxRows = [];
+for (const [from, to, base] of fxPairs) {
+  for (let m = 0; m < 12; m++) {
+    const period = MONTHS(CY)[m];
+    const rate = base * (1 + 0.006 * Math.sin(m));
+    fxRows.push(`('${from}_${to}_AVERAGE_${period}', '${from}', '${to}', 'AVERAGE', '${period}', ${rate.toFixed(4)}, ${(1 / rate).toFixed(6)}, 'MANUAL')`);
+  }
+}
+emit(`INSERT INTO ${DB}.PUBLIC.FACT_FX_RATE (RATE_ID, FROM_CURRENCY, TO_CURRENCY, RATE_TYPE_ID, PERIOD_KEY, RATE, INVERSE_RATE, SOURCE) VALUES`);
+emit(fxRows.join(",\n") + ";");
+emit(``);
+// PARSE_JSON is not allowed in a VALUES clause — use INSERT … SELECT
+emit(`INSERT INTO ${DB}.PUBLIC.FACT_CONFIG_VERSION (CONFIG_VERSION_ID, VERSION_NUMBER, CONFIG_JSON, CHANGE_SUMMARY, CHANGED_BY, IS_CURRENT, CHANGE_TYPE)
+  SELECT 'cv-001', 1, PARSE_JSON('{"version":"1.0","industry":"${esc(CFG.industryId)}"}'), 'Initial configuration', 'SYSTEM', FALSE, 'INIT'
+  UNION ALL SELECT 'cv-002', 2, PARSE_JSON('{"version":"2.0","industry":"${esc(CFG.industryId)}"}'), 'Added industry modules', 'SYSTEM', FALSE, 'FEATURE'
+  UNION ALL SELECT 'cv-003', 3, PARSE_JSON('{"version":"3.0","industry":"${esc(CFG.industryId)}","seed":"complete"}'), 'Seed data loaded', 'SYSTEM', TRUE, 'DATA';`);
+emit(``);
+emit(`INSERT INTO ${DB}.PUBLIC.FACT_USER_ENTITY_ACCESS (USER_ID, ENTITY_ID, ACCESS_LEVEL, GRANTED_BY) VALUES`);
+const access = [];
+for (const user of ["cfo", "fp-lead"]) for (const e of ENTITIES) access.push(`('${user}', '${esc(e)}', 'WRITE', 'admin')`);
+access.push(`('rev-planner', '${esc(ENTITIES[0])}', 'WRITE', 'admin')`, `('rev-planner', '${esc(ENTITIES[1])}', 'WRITE', 'admin')`,
+            `('cost-planner', '${esc(ENTITIES[1])}', 'WRITE', 'admin')`, `('auditor', '${esc(ENTITIES[0])}', 'READ', 'admin')`);
+emit(access.join(",\n") + ";");
+emit(``);
+
+// ═══════════ VERSION × TIME SPLIT ═══════════
+// Seeding above calibrates per-year series (legacy keys); 60_time_version_split.sql folds them
+// into year-free versions (Actuals / Budget / Forecast), builds DIM_TIME + V_PLAN_COMPOSED and
+// trims/backfills FACT_GL_ACTUALS so GL holds exactly the closed months.
+{
+  const fc = (CFG.versions || []).find(v => v.type === "FORECAST" && v.switchoverPeriod);
+  const sw = SW, close = CLOSE;
+  const firstFy = HAS_PY2 ? CY - 3 : CY - 2;                 // DIM_TIME spans first actuals FY … FY+1
+  const split = require("fs").readFileSync(require("path").join(__dirname, "60_time_version_split.sql"), "utf8")
+    .replace(/\{\{DB_NAME\}\}/g, DB).replace(/\{\{CLOSE_PERIOD\}\}/g, close).replace(/\{\{SWITCHOVER\}\}/g, sw)
+    .replace(/\{\{FY_SHIFT\}\}/g, String(FYS === 1 ? 0 : 13 - FYS - 12 * FYO))
+    .replace(/\{\{TIME_START\}\}/g, MONTHS(firstFy)[0]).replace(/\{\{TIME_MONTHS\}\}/g, String((CY + 1 - firstFy + 1) * 12))
+    .replace(/\{\{FORECAST_LABEL\}\}/g, esc(fc ? fc.label : "Forecast"));
+  emit(`-- ═════════════ VERSION × TIME SPLIT (close ${close}, switchover ${sw}) ═════════════`);
+  emit(split);
+  emit(``);
+}
+
+// ═══════════ FULL GRAIN (volume lines only) ═══════════
+// Market practice: revenue & COGS carry Product Line × Region × Brand; OpEx and below stay at
+// Entity × Category and are allocated by gross-sales share in reports. 61_full_grain_split.sql.
+{
+  const q = v => `'${String(v).replace(/'/g, "''")}'`;
+  const pl = Object.entries(CFG.buProducts || {}).flatMap(([cat, pls]) => {
+    const tot = pls.reduce((t, p) => t + ((F.productShares || {})[p] || 0), 0);
+    return pls.map(p => [cat, p, tot ? ((F.productShares || {})[p] || 0) / tot : 1 / pls.length]);
+  });
+  const rg = Object.entries(CFG.entityMetadata || {}).filter(([, m]) => m && m.region).map(([e, m]) => [e, m.region]);
+  const brEntries = Object.entries(F.channelSplits || {});
+  const brTot = brEntries.reduce((t, [, v]) => t + Number(v), 0);
+  const br = brEntries.length ? brEntries.map(([b, v]) => [b, Number(v) / brTot]) : [["ALL", 1]];
+  emit(`-- ═════════════ FULL GRAIN SPLIT (revenue & COGS) ═════════════`);
+  emit(`CREATE OR REPLACE TABLE ${DB}.PUBLIC.MAP_GRAIN_PRODUCT_LINE (CATEGORY VARCHAR, PRODUCT_LINE VARCHAR, SHARE FLOAT);`);
+  emit(`CREATE OR REPLACE TABLE ${DB}.PUBLIC.MAP_GRAIN_REGION (ENTITY VARCHAR, REGION VARCHAR);`);
+  emit(`CREATE OR REPLACE TABLE ${DB}.PUBLIC.MAP_GRAIN_BRAND (BRAND VARCHAR, SHARE FLOAT);`);
+  if (pl.length) emit(`INSERT INTO ${DB}.PUBLIC.MAP_GRAIN_PRODUCT_LINE VALUES ${pl.map(([c, p, sh]) => `(${q(c)}, ${q(p)}, ${sh})`).join(", ")};`);
+  if (rg.length) emit(`INSERT INTO ${DB}.PUBLIC.MAP_GRAIN_REGION VALUES ${rg.map(([e, r]) => `(${q(e)}, ${q(r)})`).join(", ")};`);
+  emit(`INSERT INTO ${DB}.PUBLIC.MAP_GRAIN_BRAND VALUES ${br.map(([b, sh]) => `(${q(b)}, ${sh})`).join(", ")};`);
+  emit(require("fs").readFileSync(require("path").join(__dirname, "61_full_grain_split.sql"), "utf8").replace(/\{\{DB_NAME\}\}/g, DB));
+  emit(``);
+}
+
+emit(`-- ═════════════ VERIFICATION ═════════════`);
+emit(`SELECT 'FACT_PLAN_VERSION' AS TBL, COUNT(*) AS ROW_COUNT FROM ${DB}.PUBLIC.FACT_PLAN_VERSION`);
+for (const t of ["FACT_PLAN_ENTRY", "DIM_ACCOUNT", "DIM_DIMENSION_MEMBER", "FACT_GL_ACTUALS", "DIM_GL_ACCOUNT", "MAP_GL_TO_PLAN", "DIM_ROLE", "DIM_USER", "DIM_PLANNING_CALENDAR", "DIM_PLUGIN", "FACT_FX_RATE"])
+  emit(`UNION ALL SELECT '${t}', COUNT(*) FROM ${DB}.PUBLIC.${t}`);
+emit(`ORDER BY TBL;`);
+
+console.log(lines.join("\n"));

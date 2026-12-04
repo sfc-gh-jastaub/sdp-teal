@@ -1,0 +1,1089 @@
+{
+ "cogsVersionMult": {},
+ "nonopRatios": null,
+ "cfRatios": null,
+ "forecastOpenMonthCogsMult": {},
+ "tradeDeductionPctByVersion": {},
+ "tradeDeductionPctByBu": {},
+ "opexByVersion": {},
+ "seasonalityByVersion": {},
+ "grossSeasonalityByVersion": {},
+ "entitySharesByVersion": {},
+ "company": {
+  "full": "InsureMe Holdings",
+  "short": "InsureMe",
+  "hq": "Singapore",
+  "cfo": "Alicia Tan",
+  "cfoTitle": "Chief Financial Officer"
+ },
+ "fiscalYearStartMonth": 1,
+ "fiscalYearNaming": "end",
+ "currentYear": 2026,
+ "industryId": "insurance",
+ "currency": "SGD",
+ "dimensions": [
+  {
+   "key": "primary",
+   "label": "Legal Entity",
+   "values": [
+    "InsureMe Singapore",
+    "InsureMe Malaysia"
+   ]
+  },
+  {
+   "key": "secondary",
+   "label": "Line of Business",
+   "values": [
+    "Health",
+    "Motor"
+   ]
+  },
+  {
+   "key": "tertiary",
+   "label": "Product",
+   "values": [
+    "Health Essential",
+    "Health Plus",
+    "Health Premier",
+    "Motor Comprehensive",
+    "Motor Third Party",
+    "Flood Add-on"
+   ]
+  },
+  {
+   "key": "quaternary",
+   "label": "Distribution Channel",
+   "values": [
+    "Direct digital",
+    "Agency/consultants",
+    "Bancassurance",
+    "Brokers"
+   ]
+  },
+  {
+   "key": "quinary",
+   "label": "Market",
+   "values": [
+    "Singapore",
+    "Malaysia"
+   ]
+  },
+  {
+   "key": "senary",
+   "label": "Policy Segment",
+   "values": [
+    "Retail Individual",
+    "SME Fleet",
+    "Family",
+    "Affluent"
+   ]
+  }
+ ],
+ "coa": {
+  "is": [
+   {
+    "id": "rev",
+    "label": "Net Written Premium",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Gross Written Premium − Reinsurance Ceded",
+    "children": [
+     "rev-gross",
+     "rev-ded"
+    ]
+   },
+   {
+    "id": "rev-gross",
+    "label": "Gross Written Premium",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "rev-ded",
+    "label": "Reinsurance Ceded & Unearned Premium Movement",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cogs",
+    "label": "Claims Incurred & Acquisition Costs",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Claims Incurred + Acquisition Costs + Reserve Movement",
+    "children": [
+     "cogs-mat",
+     "cogs-lab",
+     "cogs-oh"
+    ]
+   },
+   {
+    "id": "cogs-mat",
+    "label": "Claims Incurred",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cogs-lab",
+    "label": "Acquisition Costs",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cogs-oh",
+    "label": "Reserve Movement (IBNR / Unearned Premium)",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "gp",
+    "label": "Underwriting Result",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Net Written Premium − Claims Incurred & Acquisition Costs",
+    "children": [
+     "rev",
+     "cogs"
+    ]
+   },
+   {
+    "id": "gp-pct",
+    "label": "Underwriting Margin %",
+    "level": 0,
+    "isGroup": false,
+    "source": "calc",
+    "formula": "Underwriting Result / Net Written Premium x 100",
+    "isPct": true
+   },
+   {
+    "id": "opex-excl",
+    "label": "Operating Expenses",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Distribution + Technology + Operations & G&A",
+    "children": [
+     "opex-sm",
+     "opex-rd",
+     "opex-ga"
+    ]
+   },
+   {
+    "id": "opex-sm",
+    "label": "Distribution & Channel Costs",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "opex-rd",
+    "label": "Technology & Digital",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "opex-ga",
+    "label": "Claims Operations, Underwriting & G&A",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "ebitda",
+    "label": "Operating Profit before D&A",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Underwriting Result − Operating Expenses",
+    "children": [
+     "gp",
+     "opex-excl"
+    ]
+   },
+   {
+    "id": "ebitda-pct",
+    "label": "Operating Margin before D&A %",
+    "level": 0,
+    "isGroup": false,
+    "source": "calc",
+    "formula": "Operating Profit before D&A / Net Written Premium x 100",
+    "isPct": true
+   },
+   {
+    "id": "da",
+    "label": "Depreciation & Amortization",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Plant & Equipment + Facilities + Technology",
+    "children": [
+     "da-plants",
+     "da-facilities",
+     "da-tech"
+    ]
+   },
+   {
+    "id": "da-plants",
+    "label": "Depreciation — Premises & Equipment",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "da-facilities",
+    "label": "ROU Lease Depreciation",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "da-tech",
+    "label": "Software & Intangibles Amortisation",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "ebit",
+    "label": "Profit before Investment Income",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Operating Profit before D&A − D&A",
+    "children": [
+     "ebitda",
+     "da"
+    ]
+   },
+   {
+    "id": "ebit-pct",
+    "label": "Profit before Investment Income %",
+    "level": 0,
+    "isGroup": false,
+    "source": "calc",
+    "formula": "Profit before Investment Income / Net Written Premium x 100",
+    "isPct": true
+   },
+   {
+    "id": "nonop",
+    "label": "Investment Income & Financing",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Investment Income − Financing Costs + FX & Other",
+    "children": [
+     "nonop-ii",
+     "nonop-ie",
+     "nonop-oth"
+    ]
+   },
+   {
+    "id": "nonop-ii",
+    "label": "Investment Income",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "nonop-ie",
+    "label": "Financing Costs",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "nonop-oth",
+    "label": "FX & Other Non-Operating Items",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "ebt",
+    "label": "Profit Before Tax",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Profit before Investment Income + Investment Income & Financing",
+    "children": [
+     "ebit",
+     "nonop"
+    ]
+   },
+   {
+    "id": "tax",
+    "label": "Tax Expense",
+    "level": 0,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "ni",
+    "label": "Profit After Tax",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Profit Before Tax − Tax Expense",
+    "children": [
+     "ebt",
+     "tax"
+    ]
+   },
+   {
+    "id": "ni-pct",
+    "label": "Profit After Tax Margin %",
+    "level": 0,
+    "isGroup": false,
+    "source": "calc",
+    "formula": "Profit After Tax / Net Written Premium x 100",
+    "isPct": true
+   }
+  ],
+  "bs": [
+   {
+    "id": "bs-assets",
+    "label": "Total Assets",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Current Assets + Non-Current Assets",
+    "children": [
+     "bs-ca",
+     "bs-nca"
+    ]
+   },
+   {
+    "id": "bs-ca",
+    "label": "Current Assets",
+    "level": 1,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Cash + Receivables + Inventories + Prepaids",
+    "children": [
+     "bs-cash",
+     "bs-ar",
+     "bs-inv",
+     "bs-prepaid"
+    ]
+   },
+   {
+    "id": "bs-cash",
+    "label": "Cash & Equivalents",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-ar",
+    "label": "Premium & Reinsurance Receivables",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-inv",
+    "label": "Other Short-Term Assets",
+    "level": 2,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Accrued Income + Work in Progress + Other",
+    "children": [
+     "bs-inv-rm",
+     "bs-inv-wip",
+     "bs-inv-fg"
+    ]
+   },
+   {
+    "id": "bs-inv-rm",
+    "label": "Accrued Income",
+    "level": 3,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-inv-wip",
+    "label": "Work in Progress (deals & mandates)",
+    "level": 3,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-inv-fg",
+    "label": "Other Short-Term Assets",
+    "level": 3,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-prepaid",
+    "label": "Prepaid Expenses & Other Current Assets",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-nca",
+    "label": "Non-Current Assets",
+    "level": 1,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "PP&E + Accum. Depreciation + Intangibles & Goodwill + Other",
+    "children": [
+     "bs-ppe-gross",
+     "bs-accum-dep",
+     "bs-intangibles",
+     "bs-other-nca"
+    ]
+   },
+   {
+    "id": "bs-ppe-gross",
+    "label": "Premises, Equipment & ROU Assets (gross)",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-accum-dep",
+    "label": "Accumulated Depreciation",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-intangibles",
+    "label": "Goodwill & Intangibles",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-other-nca",
+    "label": "Investment Portfolio",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-liab-eq",
+    "label": "Total Liabilities & Equity",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Current Liabilities + Non-Current Liabilities + Equity",
+    "children": [
+     "bs-cl",
+     "bs-ncl",
+     "bs-equity"
+    ]
+   },
+   {
+    "id": "bs-cl",
+    "label": "Current Liabilities",
+    "level": 1,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Payables + Accruals + ST Debt + Deferred Revenue",
+    "children": [
+     "bs-ap",
+     "bs-accrued",
+     "bs-st-debt",
+     "bs-def-rev"
+    ]
+   },
+   {
+    "id": "bs-ap",
+    "label": "Trade Payables",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-accrued",
+    "label": "Accrued Expenses",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-st-debt",
+    "label": "Short-Term Debt",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-def-rev",
+    "label": "Unearned Premium Reserve",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-ncl",
+    "label": "Non-Current Liabilities",
+    "level": 1,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "LT Debt + Deferred Tax + Other",
+    "children": [
+     "bs-lt-debt",
+     "bs-def-tax",
+     "bs-other-ncl"
+    ]
+   },
+   {
+    "id": "bs-lt-debt",
+    "label": "Long-Term Debt",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-def-tax",
+    "label": "Deferred Tax Liabilities",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-other-ncl",
+    "label": "Technical Reserves (claims & IBNR)",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-equity",
+    "label": "Equity",
+    "level": 1,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Share Capital + Retained Earnings + OCI",
+    "children": [
+     "bs-share-cap",
+     "bs-retained",
+     "bs-oci"
+    ]
+   },
+   {
+    "id": "bs-share-cap",
+    "label": "Share Capital",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-retained",
+    "label": "Retained Earnings",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "bs-oci",
+    "label": "Other Comprehensive Income (incl. CTA)",
+    "level": 2,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   }
+  ],
+  "cf": [
+   {
+    "id": "cfo",
+    "label": "Cash Flow from Operating Activities",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "NI + D&A + Working Capital",
+    "children": [
+     "cf-ni",
+     "cf-da",
+     "cf-dar",
+     "cf-dinv",
+     "cf-dap",
+     "cf-dwc"
+    ]
+   },
+   {
+    "id": "cf-ni",
+    "label": "Net Income",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-da",
+    "label": "Depreciation & Amortization (add-back)",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-dar",
+    "label": "Change in Trade Receivables",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-dinv",
+    "label": "Change in Inventories",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-dap",
+    "label": "Change in Trade Payables",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-dwc",
+    "label": "Change in Technical Reserves & Other",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cfi",
+    "label": "Cash Flow from Investing Activities",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "CapEx + Disposals + Acquisitions / Licensing",
+    "children": [
+     "cf-capex",
+     "cf-disposals",
+     "cf-acq"
+    ]
+   },
+   {
+    "id": "cf-capex",
+    "label": "Capital Expenditure",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-disposals",
+    "label": "Proceeds from Disposals",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-acq",
+    "label": "Acquisitions",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cff",
+    "label": "Cash Flow from Financing Activities",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Debt + Share Buyback + Dividends",
+    "children": [
+     "cf-debt",
+     "cf-equity",
+     "cf-div"
+    ]
+   },
+   {
+    "id": "cf-debt",
+    "label": "Debt Issuance / Repayment",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-equity",
+    "label": "Share Buyback",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-div",
+    "label": "Dividends Paid",
+    "level": 1,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-net",
+    "label": "Net Change in Cash",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "CFO + CFI + CFF",
+    "children": [
+     "cfo",
+     "cfi",
+     "cff"
+    ]
+   },
+   {
+    "id": "cf-beg-cash",
+    "label": "Beginning Cash",
+    "level": 0,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "cf-end-cash",
+    "label": "Ending Cash",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "Net Change + Beginning Cash",
+    "children": [
+     "cf-net",
+     "cf-beg-cash"
+    ]
+   },
+   {
+    "id": "fcf",
+    "label": "Free Cash Flow",
+    "level": 0,
+    "isGroup": true,
+    "source": "calc",
+    "formula": "CFO + CapEx",
+    "children": [
+     "cfo",
+     "cf-capex"
+    ]
+   }
+  ],
+  "statistical": [
+   {
+    "id": "stat-combined-ratio",
+    "label": "Combined Ratio (%)",
+    "level": 0,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "stat-loss-ratio",
+    "label": "Loss Ratio (%)",
+    "level": 0,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "stat-expense-ratio",
+    "label": "Expense Ratio (%)",
+    "level": 0,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "stat-retention-rate",
+    "label": "Retention Rate (%)",
+    "level": 0,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "stat-investment-yield",
+    "label": "Investment Yield (%)",
+    "level": 0,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   },
+   {
+    "id": "stat-gwp-growth",
+    "label": "GWP Growth (%)",
+    "level": 0,
+    "isGroup": false,
+    "source": "gl",
+    "formula": ""
+   }
+  ]
+ },
+ "cogsShares": [
+  0.72,
+  0.18,
+  0.1
+ ],
+ "opexSplit": {
+  "sm": 0.21671018276762402,
+  "ga": 0.6266318537859008,
+  "rd": 0.1566579634464752
+ },
+ "financials": {
+  "baseRevenue": 140000000,
+  "targetRevenue": 148500000,
+  "aopCogsPct": 0.69,
+  "aopOpexPct": 0.17,
+  "aopGrossMarginPct": 0.31,
+  "effectiveTaxRate": 0.17,
+  "tradeDeductionPct": 0.08,
+  "buRevenues": {
+   "Health": 85000000,
+   "Motor": 55000000
+  },
+  "buCogsPct": {
+   "Health": 0.67,
+   "Motor": 0.72
+  },
+  "buOpexPct": {
+   "Health": 0.16,
+   "Motor": 0.18
+  },
+  "buDaPct": {
+   "Health": 0.018,
+   "Motor": 0.015
+  },
+  "buEntityShares": {
+   "Health": {
+    "InsureMe Singapore": 0.65,
+    "InsureMe Malaysia": 0.35
+   },
+   "Motor": {
+    "InsureMe Singapore": 0.53,
+    "InsureMe Malaysia": 0.47
+   }
+  },
+  "productShares": {
+   "Health Essential": 0.2,
+   "Health Plus": 0.18,
+   "Health Premier": 0.2271,
+   "Motor Comprehensive": 0.25,
+   "Motor Third Party": 0.11,
+   "Flood Add-on": 0.0329
+  },
+  "channelSplits": {
+   "Singapore": 0.6,
+   "Malaysia": 0.4
+  },
+  "regionShares": {
+   "Direct digital": 0.28,
+   "Agency/consultants": 0.34,
+   "Bancassurance": 0.2,
+   "Brokers": 0.18
+  },
+  "versionMultipliers": {
+   "actuals": 1,
+   "aop-fy26": 1.061,
+   "reforecast-q3": 1.043,
+   "prior-year": 0.934,
+   "actuals-fy26": 1.043
+  },
+  "buGrowthDeltas": {
+   "Health": {
+    "actuals": 0,
+    "aop-fy26": 0,
+    "reforecast-q3": 0.012,
+    "prior-year": 0,
+    "actuals-fy26": 0.012
+   },
+   "Motor": {
+    "actuals": 0,
+    "aop-fy26": 0,
+    "reforecast-q3": -0.008,
+    "prior-year": 0,
+    "actuals-fy26": -0.008
+   }
+  }
+ },
+ "bsRatios": {
+  "dso": 34,
+  "dio": 0,
+  "dpo": 38,
+  "ppeToRevenue": 0.11,
+  "capexToRevenue": 0.086,
+  "dividendPct": 0.3,
+  "debtRepaymentPct": 0.02
+ },
+ "seasonalityByBu": {
+  "Health": [
+   1.04,
+   1.03,
+   1.02,
+   1,
+   0.98,
+   0.97,
+   0.96,
+   0.96,
+   0.98,
+   0.99,
+   1,
+   1.07
+  ],
+  "Motor": [
+   1.09,
+   1.04,
+   1.03,
+   0.98,
+   0.96,
+   0.92,
+   0.91,
+   0.91,
+   0.95,
+   1.02,
+   1.03,
+   1.16
+  ]
+ },
+ "versions": [
+  {
+   "id": 1,
+   "label": "Actuals",
+   "type": "ACTUALS",
+   "locked": true,
+   "switchoverPeriod": null,
+   "status": "system",
+   "editable": false
+  },
+  {
+   "id": 2,
+   "label": "Budget",
+   "type": "TARGET",
+   "locked": true,
+   "switchoverPeriod": null,
+   "status": "locked",
+   "editable": false
+  },
+  {
+   "id": 3,
+   "label": "Q3 Forecast",
+   "type": "FORECAST",
+   "locked": false,
+   "switchoverPeriod": "2026-10",
+   "status": "active",
+   "editable": true
+  }
+ ],
+ "buProducts": {
+  "Health": [
+   "Health Essential",
+   "Health Plus",
+   "Health Premier"
+  ],
+  "Motor": [
+   "Motor Comprehensive",
+   "Motor Third Party",
+   "Flood Add-on"
+  ]
+ },
+ "entityMetadata": {
+  "InsureMe Singapore": {
+   "currency": "SGD",
+   "region": "Singapore",
+   "legalSuffix": "Pte Ltd"
+  },
+  "InsureMe Malaysia": {
+   "currency": "MYR",
+   "region": "Malaysia",
+   "legalSuffix": "Sdn Bhd"
+  }
+ },
+ "sourceSystem": "ERP",
+ "pxqBus": [
+  "Health",
+  "Motor"
+ ],
+ "cogsCategories": [
+  "Claims Incurred",
+  "Acquisition Costs",
+  "Reserve Movement (UPR / IBNR)"
+ ],
+ "opexCostCenters": [
+  {
+   "code": "4100",
+   "label": "Underwriting & Product",
+   "hc": 1,
+   "nhc": 2
+  },
+  {
+   "code": "4200",
+   "label": "Claims Operations",
+   "hc": 1,
+   "nhc": 2
+  },
+  {
+   "code": "4300",
+   "label": "Distribution & Channels",
+   "hc": 1,
+   "nhc": 2
+  },
+  {
+   "code": "4400",
+   "label": "Technology & Digital",
+   "hc": 0,
+   "nhc": 2
+  },
+  {
+   "code": "4500",
+   "label": "Finance, Risk & Corporate",
+   "hc": 1,
+   "nhc": 2
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+version: 2
+runtime: node
+
+name: SDP_TEAL
+database: SDP_TEAL
+schema: APP
+query_warehouse: SDP_TEAL_WH
+build_eai: CK_APPS_BUILD_EAI
+
+compute_resource: SERVERLESS
+
+label: "SDP - Teal"
+description: "Teal Enterprises demo: one app, three businesses (insurance, automotive, energy). Morning AI brief, investigate the haze, approve the agent's flood campaign, Agentic Campaign Hub."
+icon: public/customer-logo.svg
+
+ignore:
+  - node_modules
+  - .env*
+  - __pycache__
+  - "*.pyc"
+  - .next
+  - .git
+  - snowflake.log
+  - output
+  - db
+  - docs
+  - tests
+  - openflow
+  - "*.tsbuildinfo"
+  - "*.log"
+
+install:
+  commands:
+    - ["npm", "ci", "--include=dev"]
+
+build:
+  commands:
+    - ["npm", "run", "build"]
+    # standalone output: copy static assets and public/ in, then drop the root node_modules
+    - ["cp", "-r", ".next/static", ".next/standalone/.next/static"]
+    - ["cp", "-r", "public", ".next/standalone/public"]
+    - ["rm", "-rf", "node_modules"]
+
+run:
+  command: ["node", ".next/standalone/server.js"]

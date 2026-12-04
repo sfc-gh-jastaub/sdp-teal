@@ -1,0 +1,44 @@
+{
+  "flowContents": {
+    "identifier": "sdp-workday-hcm-flow",
+    "name": "SDP — Workday HCM to Snowflake",
+    "comments": "Loads Workday HCM data (Worker, Position, Compensation) via Report-as-a-Service (RaaS) REST API. Full refresh — HCM data is small enough for daily full loads.",
+    "parameterContexts": [
+      {
+        "identifier": "workday-hcm-params",
+        "name": "Workday HCM Parameters",
+        "parameters": [
+          { "name": "workday.tenant", "value": "mycompany", "sensitive": false },
+          { "name": "workday.raas.url", "value": "https://wd3-impl-services1.workday.com/ccx/service/customreport2/mycompany/ISU_SDP/SDP_Worker_Report?format=json", "sensitive": false },
+          { "name": "workday.username", "value": "ISU_SDP_Integration", "sensitive": false },
+          { "name": "workday.password", "value": "", "sensitive": true },
+          { "name": "snowflake.account", "value": "myorg-myaccount", "sensitive": false },
+          { "name": "snowflake.database", "value": "WORKDAY_RAW", "sensitive": false },
+          { "name": "snowflake.schema", "value": "HCM", "sensitive": false },
+          { "name": "snowflake.warehouse", "value": "SDP_WH", "sensitive": false },
+          { "name": "schedule.cron", "value": "0 0 5 * * ?", "sensitive": false, "description": "Daily at 5 AM (full refresh)" }
+        ]
+      }
+    ],
+    "processGroups": [
+      {
+        "identifier": "pg-wd-extract",
+        "name": "1. Extract via RaaS",
+        "processors": [
+          { "type": "org.apache.nifi.processors.standard.GenerateFlowFile", "name": "Schedule Trigger" },
+          { "type": "org.apache.nifi.processors.standard.InvokeHTTP", "name": "Fetch Worker Report", "properties": { "HTTP Method": "GET", "Remote URL": "#{workday.raas.url}" } },
+          { "type": "org.apache.nifi.processors.standard.InvokeHTTP", "name": "Fetch Compensation Report" },
+          { "type": "org.apache.nifi.processors.standard.InvokeHTTP", "name": "Fetch Position Report" }
+        ]
+      },
+      {
+        "identifier": "pg-wd-load",
+        "name": "2. Load to Snowflake (TRUNCATE + INSERT)",
+        "processors": [
+          { "type": "org.apache.nifi.processors.snowflake.PutSnowflakeInternalStage", "name": "Stage Files" },
+          { "type": "org.apache.nifi.processors.snowflake.SnowflakeCopyInto", "name": "COPY INTO (TRUNCATECOLUMNS=TRUE)" }
+        ]
+      }
+    ]
+  }
+}

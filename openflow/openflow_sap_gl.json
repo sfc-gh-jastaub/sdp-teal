@@ -1,0 +1,54 @@
+{
+  "flowContents": {
+    "identifier": "sdp-sap-gl-flow",
+    "name": "SDP — SAP S/4HANA GL to Snowflake",
+    "comments": "Loads SAP general ledger journal entries (BKPF/BSEG) into Snowflake raw layer via OData. Incremental load using last-change timestamp.",
+    "parameterContexts": [
+      {
+        "identifier": "sap-gl-params",
+        "name": "SAP GL Parameters",
+        "parameters": [
+          { "name": "sap.hostname", "value": "https://my-s4hana.example.com", "sensitive": false, "description": "SAP S/4HANA hostname (HTTPS)" },
+          { "name": "sap.odata.service", "value": "/sap/opu/odata/sap/API_JOURNALENTRYITEMBASIC_SRV", "sensitive": false, "description": "OData service path for GL journal entries" },
+          { "name": "sap.client", "value": "100", "sensitive": false, "description": "SAP client number" },
+          { "name": "sap.username", "value": "SDP_INTEGRATION", "sensitive": false, "description": "SAP service account username" },
+          { "name": "sap.password", "value": "", "sensitive": true, "description": "SAP service account password" },
+          { "name": "snowflake.account", "value": "myorg-myaccount", "sensitive": false, "description": "Snowflake account identifier" },
+          { "name": "snowflake.database", "value": "SAP_RAW", "sensitive": false, "description": "Target Snowflake database" },
+          { "name": "snowflake.schema", "value": "S4HANA", "sensitive": false, "description": "Target Snowflake schema" },
+          { "name": "snowflake.warehouse", "value": "SDP_WH", "sensitive": false, "description": "Snowflake warehouse for loading" },
+          { "name": "schedule.cron", "value": "0 0 */2 * * ?", "sensitive": false, "description": "Cron schedule (default: every 2 hours)" },
+          { "name": "incremental.bookmark.column", "value": "LastChangeDate", "sensitive": false, "description": "Column used for incremental watermark" }
+        ]
+      }
+    ],
+    "processGroups": [
+      {
+        "identifier": "pg-sap-extract",
+        "name": "1. Extract from SAP",
+        "processors": [
+          { "type": "org.apache.nifi.processors.standard.GenerateFlowFile", "name": "Schedule Trigger", "schedulingPeriod": "#{schedule.cron}", "comments": "Triggers the flow on schedule" },
+          { "type": "org.apache.nifi.processors.standard.InvokeHTTP", "name": "Fetch BKPF Headers", "properties": { "HTTP Method": "GET", "Remote URL": "#{sap.hostname}#{sap.odata.service}/A_JournalEntryItem?$filter=LastChangeDate ge datetime'${watermark}'&$format=json", "Basic Authentication Username": "#{sap.username}", "Basic Authentication Password": "#{sap.password}" } },
+          { "type": "org.apache.nifi.processors.standard.InvokeHTTP", "name": "Fetch BSEG Lines", "properties": { "HTTP Method": "GET", "Remote URL": "#{sap.hostname}#{sap.odata.service}/A_JournalEntryItem?$filter=LastChangeDate ge datetime'${watermark}'&$format=json" } }
+        ]
+      },
+      {
+        "identifier": "pg-sap-transform",
+        "name": "2. Transform",
+        "processors": [
+          { "type": "org.apache.nifi.processors.standard.JoltTransformJSON", "name": "Flatten OData Response", "comments": "Extract d.results array from OData envelope" },
+          { "type": "org.apache.nifi.processors.standard.SplitJson", "name": "Split Records", "comments": "One FlowFile per batch of 10,000 records" }
+        ]
+      },
+      {
+        "identifier": "pg-sap-load",
+        "name": "3. Load to Snowflake",
+        "processors": [
+          { "type": "org.apache.nifi.processors.snowflake.PutSnowflakeInternalStage", "name": "Stage to Snowflake", "properties": { "Snowflake Account": "#{snowflake.account}", "Database": "#{snowflake.database}", "Schema": "#{snowflake.schema}", "Internal Stage": "@%BSEG" } },
+          { "type": "org.apache.nifi.processors.snowflake.SnowflakeCopyInto", "name": "COPY INTO BSEG", "properties": { "Table": "BSEG", "File Format": "TYPE=JSON", "ON_ERROR": "CONTINUE" } },
+          { "type": "org.apache.nifi.processors.standard.UpdateAttribute", "name": "Update Watermark", "comments": "Persist new high-watermark for next incremental run" }
+        ]
+      }
+    ]
+  }
+}

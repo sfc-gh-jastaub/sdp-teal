@@ -1,0 +1,47 @@
+{
+  "flowContents": {
+    "identifier": "sdp-generic-jdbc-flow",
+    "name": "SDP — Generic JDBC Source to Snowflake",
+    "comments": "Template for loading data from any JDBC-compatible RDBMS into Snowflake. Customer configures: connection string, SQL query, target table, schedule.",
+    "parameterContexts": [
+      {
+        "identifier": "generic-jdbc-params",
+        "name": "Generic JDBC Parameters",
+        "parameters": [
+          { "name": "source.jdbc.url", "value": "jdbc:postgresql://dbhost:5432/mydb", "sensitive": false, "description": "JDBC connection URL (PostgreSQL, MySQL, SQL Server, etc.)" },
+          { "name": "source.jdbc.driver", "value": "org.postgresql.Driver", "sensitive": false, "description": "JDBC driver class name" },
+          { "name": "source.username", "value": "sdp_readonly", "sensitive": false },
+          { "name": "source.password", "value": "", "sensitive": true },
+          { "name": "source.sql.query", "value": "SELECT * FROM gl_entries WHERE modified_at >= '${watermark}'", "sensitive": false, "description": "SQL query with optional ${watermark} for incremental" },
+          { "name": "source.incremental.column", "value": "modified_at", "sensitive": false, "description": "Column for incremental watermark (leave empty for full refresh)" },
+          { "name": "snowflake.account", "value": "myorg-myaccount", "sensitive": false },
+          { "name": "snowflake.database", "value": "ERP_RAW", "sensitive": false },
+          { "name": "snowflake.schema", "value": "PUBLIC", "sensitive": false },
+          { "name": "snowflake.table", "value": "GL_ENTRIES", "sensitive": false },
+          { "name": "snowflake.warehouse", "value": "SDP_WH", "sensitive": false },
+          { "name": "schedule.cron", "value": "0 0 */4 * * ?", "sensitive": false }
+        ]
+      }
+    ],
+    "processGroups": [
+      {
+        "identifier": "pg-generic-extract",
+        "name": "1. Extract via JDBC",
+        "processors": [
+          { "type": "org.apache.nifi.processors.standard.GenerateFlowFile", "name": "Schedule Trigger" },
+          { "type": "org.apache.nifi.processors.standard.ExecuteSQL", "name": "Run Source Query", "properties": { "Database Connection Pool": "GenericDBCP", "SQL select query": "#{source.sql.query}" } },
+          { "type": "org.apache.nifi.processors.standard.ConvertAvroToJSON", "name": "Convert to JSON" }
+        ]
+      },
+      {
+        "identifier": "pg-generic-load",
+        "name": "2. Load to Snowflake",
+        "processors": [
+          { "type": "org.apache.nifi.processors.snowflake.PutSnowflakeInternalStage", "name": "Stage to Snowflake" },
+          { "type": "org.apache.nifi.processors.snowflake.SnowflakeCopyInto", "name": "COPY INTO Target Table" },
+          { "type": "org.apache.nifi.processors.standard.UpdateAttribute", "name": "Update Watermark" }
+        ]
+      }
+    ]
+  }
+}
